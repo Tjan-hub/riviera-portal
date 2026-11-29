@@ -35,8 +35,6 @@ const PERMISSIONS = [
   ["weekly_submission.view", "Wochenabgabe ansehen"],
   ["weekly_submission.edit", "Wochenabgabe erstellen/bearbeiten"],
   ["weekly_submission.status", "Wochenabgabe-Status ändern"],
-  ["collection.view", "Aktives Sammeln ansehen"],
-  ["collection.edit", "Aktives Sammeln: Einträge erstellen/bearbeiten"],
   ["main_storage.view", "Hauptlager ansehen"],
   ["main_storage.items", "Hauptlager: Items hinzufügen"],
   ["main_storage.move", "Hauptlager: Ein-/Auslagern"],
@@ -51,7 +49,9 @@ const PERMISSIONS = [
   ["weapon_storage.items.remove", "Waffenlager: Items entfernen"],
   ["members.remove", "Mitglieder entfernen"],
   ["permissions.grant", "Anderen Rechte vergeben"],
-  ["registration.manage", "Registrierung öffnen/sperren"]
+  ["registration.manage", "Registrierung öffnen/sperren"],
+  ["collection.view", "Aktives Sammeln ansehen"],
+  ["collection.edit", "Aktives Sammeln erstellen/bearbeiten"]
 ];
 
 let db;
@@ -273,6 +273,7 @@ async function authSubmit(e) {
     messageField.textContent = error.message || "Ein Fehler ist aufgetreten.";
   }
 }
+
 /* NACH DEM LOGIN */
 async function boot() {
   if (!db || bootInProgress) return;
@@ -314,8 +315,12 @@ async function boot() {
         !(profile.role === "founder_admin" || profile.role === "admin" || can("permissions.grant"))
       );
     }
+
     if ($("collectionNav")) {
-      $("collectionNav").classList.toggle("hidden", !(can("collection.view") || can("collection.edit")));
+      $("collectionNav").classList.toggle(
+        "hidden",
+        !(can("collection.view") || can("collection.edit"))
+      );
     }
 
     await loadRegistrationState();
@@ -349,11 +354,11 @@ function showPage(p) {
     members: "Mitglieder",
     attendance: "Anwesenheitsliste",
     "weekly-submission": "Wochenabgabe",
-    collection: "Aktives Sammeln",
     "main-storage": "Hauptlager",
     "leader-storage": "Leaderlager",
     "weapon-storage": "Waffenlager",
-    admin: "Admin & Rechte"
+    admin: "Admin & Rechte",
+    collection: "Aktives Sammeln"
   };
 
   if ($("pageTitle")) $("pageTitle").textContent = titles[p] || "RIVIERA";
@@ -373,16 +378,14 @@ async function renderPage() {
   if (page === "members") return renderMembers(content);
   if (page === "attendance") return renderAttendance(content);
   if (page === "weekly-submission") return renderWeeklySubmission(content);
-  if (page === "collection") return renderCollection(content);
   if (page.endsWith("storage")) return renderStorage(content, page.replace("-", "_"));
   if (page === "admin") return renderAdmin(content);
+  if (page === "collection") return renderCollection(content);
 }
 
 function noAccess(content) {
   content.innerHTML = '<div class="panel">Du hast für diesen Bereich keine Berechtigung.</div>';
-}
-
-/* MITGLIEDER UND AUFGABEN */
+}/* MITGLIEDER UND AUFGABEN */
 async function renderMembers(content) {
   const mayViewMembers = can("members.view") || can("members.manage") ||
     can("members.rank.edit") || can("members.tasks.view") || can("members.tasks.edit");
@@ -534,6 +537,7 @@ async function renderMembers(content) {
     };
   });
 }
+
 /* ANWESENHEIT */
 async function renderAttendance(content) {
   if (!can("attendance.view") && !can("attendance.edit")) return noAccess(content);
@@ -711,8 +715,7 @@ async function renderWeeklySubmission(content) {
                   <div class="subtle">Erstellt: ${new Date(submission.created_at).toLocaleString("de-DE")}</div>
                 </div>
                 <div style="text-align:right;">
-                  <strong>${submittedCount} / ${assigned.length} abgegeben</strong>
-                  <div class="subtle">${openCount} noch offen</div>
+                  <strong>${submittedCount} / ${assigned.length} abgegeben</strong>                  <div class="subtle">${openCount} noch offen</div>
                   ${mayCreateOrEdit ? `<button type="button" class="outline-button small weekly-edit" data-id="${submission.id}" data-item="${esc(submission.item_name)}" data-quantity="${submission.quantity}" data-date="${submission.due_date}">Angaben bearbeiten</button>` : ""}
                 </div>
               </div>
@@ -775,7 +778,105 @@ async function renderWeeklySubmission(content) {
     };
   }
 
-  content.querySelectorAll(".weekly-edit").forEach(button => {                log.action === "out" ? "Ausgelagert" : "Gelöscht";
+  content.querySelectorAll(".weekly-edit").forEach(button => {
+    button.onclick = async () => {
+      const newItem = prompt("Itemname ändern:", button.dataset.item);
+      if (newItem === null || !newItem.trim()) return;
+      const newQuantityText = prompt("Anzahl pro Mitglied ändern:", button.dataset.quantity);
+      if (newQuantityText === null) return;
+      const newQuantity = Number(newQuantityText);
+      if (!Number.isInteger(newQuantity) || newQuantity < 1) return alert("Die Anzahl muss eine ganze Zahl ab 1 sein.");
+      const newDate = prompt("Neue Abgabefrist (JJJJ-MM-TT):", button.dataset.date);
+      if (newDate === null) return;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) return alert("Bitte das Datum im Format JJJJ-MM-TT eingeben.");
+      try {
+        await rpc("update_weekly_submission", {
+          p_submission_id: button.dataset.id, p_item_name: newItem.trim(),
+          p_quantity: newQuantity, p_due_date: newDate
+        });
+        await renderWeeklySubmission(content);
+      } catch (error) { alert(error.message || "Die Wochenabgabe konnte nicht bearbeitet werden."); }
+    };
+  });
+
+  content.querySelectorAll(".weekly-status").forEach(button => {
+    button.onclick = async () => {
+      const nextStatus = button.dataset.submitted !== "true";
+      try {
+        button.disabled = true;
+        await rpc("set_weekly_submission_status", {
+          p_assignment_id: button.dataset.id, p_submitted: nextStatus
+        });
+        await renderWeeklySubmission(content);
+      } catch (error) {
+        button.disabled = false;
+        alert(error.message || "Der Status konnte nicht geändert werden.");
+      }
+    };
+  });
+}
+
+/* LAGER MIT LIVE-ITEM-SUCHE UND LÖSCHPROTOKOLL */
+async function renderStorage(content, key) {
+  const prefix = key;
+  const viewPermission = prefix + ".view";
+  const itemsPermission = prefix + ".items";
+  const movePermission = prefix + ".move";
+  const removePermission = prefix + ".items.remove";
+
+  if (!can(viewPermission) && !can(itemsPermission) && !can(movePermission) && !can(removePermission)) {
+    return noAccess(content);
+  }
+
+  const { data: items, error } = await db.from("inventory_items")
+    .select("id,name,quantity").eq("storage", prefix).eq("active", true).order("name");
+  if (error) throw error;
+
+  const { data: logs, error: logError } = await db.from("inventory_logs")
+    .select("id,action,item_name,quantity,note,created_at,actor_name")
+    .eq("storage", prefix).order("created_at", { ascending: false }).limit(200);
+  if (logError) throw logError;
+
+  content.innerHTML = `
+    <div class="panel">
+      <h2>Bestand & Buchungen</h2>
+      ${can(itemsPermission) ? `<form id="newItem" class="inline-form"><input id="itemName" placeholder="Neues Item anlegen" required><button class="gold-button small">Item hinzufügen</button></form>` : ""}
+      ${can(movePermission) ? `
+        <form id="moveItem" class="toolbar">
+          <label class="field">Item suchen
+            <input id="moveItemSearch" type="text" placeholder="Itemnamen eingeben ..." autocomplete="off" required>
+            <input id="moveSelect" type="hidden">
+            <div id="moveSuggestions" class="panel" style="display:none; margin-top:6px; padding:8px; max-height:180px; overflow-y:auto;"></div>
+            <div id="selectedItemInfo" class="subtle"></div>
+          </label>
+          <label class="field">Anzahl<input id="moveQty" type="number" min="1" step="1" required></label>
+          <label class="field">Aktion<select id="moveAction"><option value="in">Einlagern</option><option value="out">Auslagern</option></select></label>
+          <label class="field">Bemerkung<input id="moveNote" placeholder="Bemerkung"></label>
+          <button class="gold-button">Buchen</button>
+        </form>` : ""}
+      <div class="grid-two">
+        <div>
+          <h3>Gesamtbestand</h3>
+          <div class="table-wrap scroll-box">
+            <table>
+              <thead><tr><th>Item</th><th>Anzahl</th>${can(removePermission) ? "<th>Aktion</th>" : ""}</tr></thead>
+              <tbody>
+                ${items.map(item => `
+                  <tr>
+                    <td>${esc(item.name)}</td><td>${item.quantity}</td>
+                    ${can(removePermission) ? `<td><button class="outline-button small danger remove-storage-item" data-id="${item.id}" data-name="${esc(item.name)}">Entfernen</button></td>` : ""}
+                  </tr>`).join("") || `<tr><td colspan="${can(removePermission) ? 3 : 2}">Noch keine Items vorhanden.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3>Lagerprotokolle</h3>
+          <div class="panel scroll-box">
+            ${logs.map(log => {
+              const isDelete = log.action === "delete" || log.action === "remove";
+              const actionLabel = log.action === "in" ? "Eingelagert" :
+                log.action === "out" ? "Ausgelagert" : "Gelöscht";
               return `
                 <div class="log-entry">
                   <strong>${esc(log.actor_name || "Mitglied")}</strong>
@@ -990,6 +1091,178 @@ async function renderAdmin(content) {
         alert("Zweiter Admin ernannt.");
         await boot();
       } catch (error) { alert(error.message); }
+    };
+  }
+}/* AKTIVES SAMMELN */
+async function renderCollection(content) {
+  const mayView = can("collection.view") || can("collection.edit");
+  const mayEdit = can("collection.edit");
+  if (!mayView) return noAccess(content);
+
+  const [membersResult, eventsResult, participantsResult] = await Promise.all([
+    db.from("profiles")
+      .select("id,username,display_name,rank")
+      .eq("active", true)
+      .order("username"),
+    db.from("collection_events")
+      .select("id,item_name,quantity,created_by,created_at")
+      .order("created_at", { ascending: false })
+      .limit(250),
+    db.from("collection_participants")
+      .select("id,event_id,user_id")
+  ]);
+
+  if (membersResult.error) throw membersResult.error;
+  if (eventsResult.error) throw eventsResult.error;
+  if (participantsResult.error) throw participantsResult.error;
+
+  const members = membersResult.data || [];
+  const events = eventsResult.data || [];
+  const participants = participantsResult.data || [];
+  const memberById = new Map(members.map(member => [member.id, member]));
+  const participantsByEvent = new Map();
+  const participationCounts = new Map(members.map(member => [member.id, 0]));
+
+  participants.forEach(participant => {
+    if (!participantsByEvent.has(participant.event_id)) {
+      participantsByEvent.set(participant.event_id, []);
+    }
+    participantsByEvent.get(participant.event_id).push(participant.user_id);
+    participationCounts.set(
+      participant.user_id,
+      (participationCounts.get(participant.user_id) || 0) + 1
+    );
+  });
+
+  const totalEvents = events.length;
+  const eventCountLabel = `${totalEvents} ${totalEvents === 1 ? "Sammelaktion" : "Sammelaktionen"}`;
+  const memberName = id => {
+    const member = memberById.get(id);
+    return member ? (member.username || member.display_name || "Mitglied") : "Unbekanntes Mitglied";
+  };
+  const formatDateTime = value => value
+    ? new Date(value).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })
+    : "–";
+
+  content.innerHTML = `
+    ${mayEdit ? `
+      <section class="panel">
+        <h2>Neue Sammelaktion</h2>
+        <form id="collectionForm">
+          <label class="field">Was wurde gesammelt?
+            <input id="collectionItem" type="text" maxlength="120" required placeholder="z. B. Metall, Holz, Material">
+          </label>
+          <label class="field">Gesamtmenge
+            <input id="collectionQuantity" type="number" min="1" step="1" required placeholder="z. B. 90">
+          </label>
+          <div class="field">
+            <div class="row-between">
+              <strong>Teilnehmende Mitglieder</strong>
+              <div class="button-row">
+                <button type="button" class="small-button" id="collectionSelectAll">Alle auswählen</button>
+                <button type="button" class="small-button" id="collectionSelectNone">Auswahl löschen</button>
+              </div>
+            </div>
+            <div class="collection-member-list" id="collectionMemberList">
+              ${members.map(member => `
+                <label class="checkline">
+                  <input type="checkbox" name="collectionMember" value="${esc(member.id)}">
+                  ${esc(member.username || member.display_name || "Mitglied")} – ${esc(getRankName(member.rank))}
+                </label>
+              `).join("") || '<p class="subtle">Keine aktiven Mitglieder gefunden.</p>'}
+            </div>
+          </div>
+          <p class="subtle">Die eingetragene Menge ist die Gesamtmenge der Aktion. Sie wird nicht auf die Mitglieder aufgeteilt. Jedes ausgewählte Mitglied zählt einmal als Teilnahme.</p>
+          <button type="submit" class="gold-button" id="saveCollection">Sammelaktion speichern</button>
+          <p id="collectionMessage" class="subtle" aria-live="polite"></p>
+        </form>
+      </section>
+    ` : ""}
+
+    <section class="panel">
+      <h2>Teilnahmequote</h2>
+      <p class="subtle">Berechnung: Teilnahmen eines Mitglieds geteilt durch ${eventCountLabel} × 100. Es zählt jede Sammelaktion einmal, nicht die gesammelte Menge.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Mitglied</th><th>Teilnahmen</th><th>Quote</th></tr></thead>
+          <tbody>
+            ${members.map(member => {
+              const count = participationCounts.get(member.id) || 0;
+              const percentage = totalEvents ? (count / totalEvents) * 100 : 0;
+              return `<tr>
+                <td>${esc(member.username || member.display_name || "Mitglied")}</td>
+                <td>${count}</td>
+                <td>${percentage.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %</td>
+              </tr>`;
+            }).join("") || '<tr><td colspan="3">Keine Mitglieder vorhanden.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Sammelverlauf</h2>
+      <p class="subtle">Die neuesten Sammelaktionen stehen oben. Angezeigt werden maximal 250 Einträge.</p>
+      <div class="collection-history" id="collectionHistory">
+        ${events.map(event => {
+          const ids = participantsByEvent.get(event.id) || [];
+          return `
+            <article class="collection-history-item">
+              <div class="row-between">
+                <h3>${esc(event.item_name)}</h3>
+                <strong>${Number(event.quantity).toLocaleString("de-DE")} Stück</strong>
+              </div>
+              <p class="subtle">${formatDateTime(event.created_at)} · Eingetragen von: ${esc(memberName(event.created_by))}</p>
+              <p><strong>Teilnehmende (${ids.length}):</strong> ${ids.length ? ids.map(id => esc(memberName(id))).join(", ") : "Keine Angaben"}</p>
+            </article>
+          `;
+        }).join("") || '<p class="subtle">Bisher wurden keine Sammelaktionen eingetragen.</p>'}
+      </div>
+    </section>`;
+
+  if (!mayEdit) return;
+
+  const form = $("collectionForm");
+  const memberList = $("collectionMemberList");
+  const selectAll = $("collectionSelectAll");
+  const selectNone = $("collectionSelectNone");
+  if (selectAll && memberList) {
+    selectAll.onclick = () => memberList.querySelectorAll('input[name="collectionMember"]').forEach(input => { input.checked = true; });
+  }
+  if (selectNone && memberList) {
+    selectNone.onclick = () => memberList.querySelectorAll('input[name="collectionMember"]').forEach(input => { input.checked = false; });
+  }
+
+  if (form) {
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const itemName = $("collectionItem")?.value.trim();
+      const quantity = Number($("collectionQuantity")?.value);
+      const memberIds = memberList
+        ? [...memberList.querySelectorAll('input[name="collectionMember"]:checked')].map(input => input.value)
+        : [];
+      const message = $("collectionMessage");
+      const saveButton = $("saveCollection");
+
+      try {
+        if (!itemName) throw new Error("Bitte gib ein, was gesammelt wurde.");
+        if (!Number.isInteger(quantity) || quantity < 1) throw new Error("Bitte gib eine gültige Gesamtmenge ein.");
+        if (!memberIds.length) throw new Error("Bitte wähle mindestens ein Mitglied aus.");
+        if (saveButton) saveButton.disabled = true;
+        if (message) message.textContent = "Sammelaktion wird gespeichert…";
+
+        await rpc("create_collection_event", {
+          p_item_name: itemName,
+          p_quantity: quantity,
+          p_member_ids: memberIds
+        });
+
+        await renderCollection(content);
+        msg("Sammelaktion erfolgreich gespeichert.");
+      } catch (error) {
+        if (message) message.textContent = error.message || "Die Sammelaktion konnte nicht gespeichert werden.";
+        if (saveButton) saveButton.disabled = false;
+      }
     };
   }
 }
