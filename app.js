@@ -35,6 +35,8 @@ const PERMISSIONS = [
   ["weekly_submission.view", "Wochenabgabe ansehen"],
   ["weekly_submission.edit", "Wochenabgabe erstellen/bearbeiten"],
   ["weekly_submission.status", "Wochenabgabe-Status ändern"],
+  ["collection.view", "Aktives Sammeln ansehen"],
+  ["collection.edit", "Aktives Sammeln: Einträge erstellen/bearbeiten"],
   ["main_storage.view", "Hauptlager ansehen"],
   ["main_storage.items", "Hauptlager: Items hinzufügen"],
   ["main_storage.move", "Hauptlager: Ein-/Auslagern"],
@@ -271,7 +273,6 @@ async function authSubmit(e) {
     messageField.textContent = error.message || "Ein Fehler ist aufgetreten.";
   }
 }
-
 /* NACH DEM LOGIN */
 async function boot() {
   if (!db || bootInProgress) return;
@@ -313,6 +314,9 @@ async function boot() {
         !(profile.role === "founder_admin" || profile.role === "admin" || can("permissions.grant"))
       );
     }
+    if ($("collectionNav")) {
+      $("collectionNav").classList.toggle("hidden", !(can("collection.view") || can("collection.edit")));
+    }
 
     await loadRegistrationState();
     await renderPage();
@@ -345,6 +349,7 @@ function showPage(p) {
     members: "Mitglieder",
     attendance: "Anwesenheitsliste",
     "weekly-submission": "Wochenabgabe",
+    collection: "Aktives Sammeln",
     "main-storage": "Hauptlager",
     "leader-storage": "Leaderlager",
     "weapon-storage": "Waffenlager",
@@ -368,6 +373,7 @@ async function renderPage() {
   if (page === "members") return renderMembers(content);
   if (page === "attendance") return renderAttendance(content);
   if (page === "weekly-submission") return renderWeeklySubmission(content);
+  if (page === "collection") return renderCollection(content);
   if (page.endsWith("storage")) return renderStorage(content, page.replace("-", "_"));
   if (page === "admin") return renderAdmin(content);
 }
@@ -528,7 +534,6 @@ async function renderMembers(content) {
     };
   });
 }
-
 /* ANWESENHEIT */
 async function renderAttendance(content) {
   if (!can("attendance.view") && !can("attendance.edit")) return noAccess(content);
@@ -770,105 +775,7 @@ async function renderWeeklySubmission(content) {
     };
   }
 
-  content.querySelectorAll(".weekly-edit").forEach(button => {
-    button.onclick = async () => {
-      const newItem = prompt("Itemname ändern:", button.dataset.item);
-      if (newItem === null || !newItem.trim()) return;
-      const newQuantityText = prompt("Anzahl pro Mitglied ändern:", button.dataset.quantity);
-      if (newQuantityText === null) return;
-      const newQuantity = Number(newQuantityText);
-      if (!Number.isInteger(newQuantity) || newQuantity < 1) return alert("Die Anzahl muss eine ganze Zahl ab 1 sein.");
-      const newDate = prompt("Neue Abgabefrist (JJJJ-MM-TT):", button.dataset.date);
-      if (newDate === null) return;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) return alert("Bitte das Datum im Format JJJJ-MM-TT eingeben.");
-      try {
-        await rpc("update_weekly_submission", {
-          p_submission_id: button.dataset.id, p_item_name: newItem.trim(),
-          p_quantity: newQuantity, p_due_date: newDate
-        });
-        await renderWeeklySubmission(content);
-      } catch (error) { alert(error.message || "Die Wochenabgabe konnte nicht bearbeitet werden."); }
-    };
-  });
-
-  content.querySelectorAll(".weekly-status").forEach(button => {
-    button.onclick = async () => {
-      const nextStatus = button.dataset.submitted !== "true";
-      try {
-        button.disabled = true;
-        await rpc("set_weekly_submission_status", {
-          p_assignment_id: button.dataset.id, p_submitted: nextStatus
-        });
-        await renderWeeklySubmission(content);
-      } catch (error) {
-        button.disabled = false;
-        alert(error.message || "Der Status konnte nicht geändert werden.");
-      }
-    };
-  });
-}
-
-/* LAGER MIT LIVE-ITEM-SUCHE UND LÖSCHPROTOKOLL */
-async function renderStorage(content, key) {
-  const prefix = key;
-  const viewPermission = prefix + ".view";
-  const itemsPermission = prefix + ".items";
-  const movePermission = prefix + ".move";
-  const removePermission = prefix + ".items.remove";
-
-  if (!can(viewPermission) && !can(itemsPermission) && !can(movePermission) && !can(removePermission)) {
-    return noAccess(content);
-  }
-
-  const { data: items, error } = await db.from("inventory_items")
-    .select("id,name,quantity").eq("storage", prefix).eq("active", true).order("name");
-  if (error) throw error;
-
-  const { data: logs, error: logError } = await db.from("inventory_logs")
-    .select("id,action,item_name,quantity,note,created_at,actor_name")
-    .eq("storage", prefix).order("created_at", { ascending: false }).limit(200);
-  if (logError) throw logError;
-
-  content.innerHTML = `
-    <div class="panel">
-      <h2>Bestand & Buchungen</h2>
-      ${can(itemsPermission) ? `<form id="newItem" class="inline-form"><input id="itemName" placeholder="Neues Item anlegen" required><button class="gold-button small">Item hinzufügen</button></form>` : ""}
-      ${can(movePermission) ? `
-        <form id="moveItem" class="toolbar">
-          <label class="field">Item suchen
-            <input id="moveItemSearch" type="text" placeholder="Itemnamen eingeben ..." autocomplete="off" required>
-            <input id="moveSelect" type="hidden">
-            <div id="moveSuggestions" class="panel" style="display:none; margin-top:6px; padding:8px; max-height:180px; overflow-y:auto;"></div>
-            <div id="selectedItemInfo" class="subtle"></div>
-          </label>
-          <label class="field">Anzahl<input id="moveQty" type="number" min="1" step="1" required></label>
-          <label class="field">Aktion<select id="moveAction"><option value="in">Einlagern</option><option value="out">Auslagern</option></select></label>
-          <label class="field">Bemerkung<input id="moveNote" placeholder="Bemerkung"></label>
-          <button class="gold-button">Buchen</button>
-        </form>` : ""}
-      <div class="grid-two">
-        <div>
-          <h3>Gesamtbestand</h3>
-          <div class="table-wrap scroll-box">
-            <table>
-              <thead><tr><th>Item</th><th>Anzahl</th>${can(removePermission) ? "<th>Aktion</th>" : ""}</tr></thead>
-              <tbody>
-                ${items.map(item => `
-                  <tr>
-                    <td>${esc(item.name)}</td><td>${item.quantity}</td>
-                    ${can(removePermission) ? `<td><button class="outline-button small danger remove-storage-item" data-id="${item.id}" data-name="${esc(item.name)}">Entfernen</button></td>` : ""}
-                  </tr>`).join("") || `<tr><td colspan="${can(removePermission) ? 3 : 2}">Noch keine Items vorhanden.</td></tr>`}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div>
-          <h3>Lagerprotokolle</h3>
-          <div class="panel scroll-box">
-            ${logs.map(log => {
-              const isDelete = log.action === "delete" || log.action === "remove";
-              const actionLabel = log.action === "in" ? "Eingelagert" :
-                log.action === "out" ? "Ausgelagert" : "Gelöscht";
+  content.querySelectorAll(".weekly-edit").forEach(button => {                log.action === "out" ? "Ausgelagert" : "Gelöscht";
               return `
                 <div class="log-entry">
                   <strong>${esc(log.actor_name || "Mitglied")}</strong>
