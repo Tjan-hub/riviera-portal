@@ -1,4 +1,5 @@
-/* RIVIERA – Frontend. Schreibaktionen laufen über Supabase-RPCs. */
+
+/* RIVIERA – Frontend */
 
 const $ = (id) => document.getElementById(id);
 
@@ -30,28 +31,46 @@ const PERMISSIONS = [
   ["members.rank.edit", "Mitgliederränge bearbeiten"],
   ["members.tasks.view", "Aufgaben ansehen"],
   ["members.tasks.edit", "Aufgaben zuweisen/bearbeiten"],
+  ["members.remove", "Mitglieder entfernen"],
+
   ["attendance.view", "Anwesenheit ansehen"],
   ["attendance.edit", "Anwesenheit bearbeiten"],
+
   ["weekly_submission.view", "Wochenabgabe ansehen"],
   ["weekly_submission.edit", "Wochenabgabe erstellen/bearbeiten"],
   ["weekly_submission.status", "Wochenabgabe-Status ändern"],
+  ["weekly_submission.delete", "Einzelne Wochenabgaben löschen"],
+  ["weekly_submission.history.clear", "Gesamten Wochenabgabe-Verlauf löschen"],
+
   ["main_storage.view", "Hauptlager ansehen"],
   ["main_storage.items", "Hauptlager: Items hinzufügen"],
   ["main_storage.move", "Hauptlager: Ein-/Auslagern"],
   ["main_storage.items.remove", "Hauptlager: Items entfernen"],
+  ["main_storage.logs.delete", "Hauptlager: Protokolleinträge löschen"],
+  ["main_storage.logs.clear", "Hauptlager: gesamten Verlauf löschen"],
+
   ["leader_storage.view", "Leaderlager ansehen"],
   ["leader_storage.items", "Leaderlager: Items hinzufügen"],
   ["leader_storage.move", "Leaderlager: Ein-/Auslagern"],
   ["leader_storage.items.remove", "Leaderlager: Items entfernen"],
+  ["leader_storage.logs.delete", "Leaderlager: Protokolleinträge löschen"],
+  ["leader_storage.logs.clear", "Leaderlager: gesamten Verlauf löschen"],
+
   ["weapon_storage.view", "Waffenlager ansehen"],
   ["weapon_storage.items", "Waffenlager: Items hinzufügen"],
   ["weapon_storage.move", "Waffenlager: Ein-/Auslagern"],
   ["weapon_storage.items.remove", "Waffenlager: Items entfernen"],
-  ["members.remove", "Mitglieder entfernen"],
+  ["weapon_storage.logs.delete", "Waffenlager: Protokolleinträge löschen"],
+  ["weapon_storage.logs.clear", "Waffenlager: gesamten Verlauf löschen"],
+
   ["permissions.grant", "Anderen Rechte vergeben"],
   ["registration.manage", "Registrierung öffnen/sperren"],
+
   ["collection.view", "Aktives Sammeln ansehen"],
-  ["collection.edit", "Aktives Sammeln erstellen/bearbeiten"]
+  ["collection.edit", "Aktives Sammeln erstellen/bearbeiten"],
+  ["collection.event.delete", "Einzelne Sammelaktionen löschen"],
+  ["collection.history.clear", "Gesamten Sammelverlauf löschen"],
+  ["collection.quote.reset", "Teilnahmequoten zurücksetzen"]
 ];
 
 let db;
@@ -101,8 +120,7 @@ function dateKey(d) {
 
 function formatDate(value) {
   if (!value) return "–";
-  const date = new Date(value + "T12:00:00");
-  return date.toLocaleDateString("de-DE");
+  return new Date(value + "T12:00:00").toLocaleDateString("de-DE");
 }
 
 function can(p) {
@@ -120,10 +138,14 @@ async function rpc(name, args = {}) {
   return data;
 }
 
+function confirmAction(message) {
+  return window.confirm(message);
+}
+
 /* PROFIL LADEN */
 async function loadProfile() {
   const { data, error } = await db.from("profiles")
-    .select("id,email,username,display_name,rank,role,active")
+    .select("id,email,username,display_name,rank,role,active,created_at")
     .eq("id", session.user.id)
     .single();
 
@@ -200,7 +222,7 @@ async function init() {
   await boot();
 }
 
-/* ANMELDEN / REGISTRIEREN UMSCHALTEN */
+/* ANMELDEN / REGISTRIEREN */
 function setAuthMode(mode) {
   authMode = mode;
 
@@ -216,7 +238,6 @@ function setAuthMode(mode) {
   msg("", "authMessage");
 }
 
-/* ANMELDUNG MIT BENUTZERNAME UND PASSWORT */
 async function authSubmit(e) {
   e.preventDefault();
 
@@ -253,8 +274,7 @@ async function authSubmit(e) {
         session = data.session;
         await boot();
       } else {
-        messageField.textContent =
-          "Registrierung angelegt. Bitte prüfe die Supabase-Einstellungen.";
+        messageField.textContent = "Registrierung angelegt. Bitte prüfe die Supabase-Einstellungen.";
       }
     } else {
       const { data, error } = await db.auth.signInWithPassword({
@@ -319,7 +339,8 @@ async function boot() {
     if ($("collectionNav")) {
       $("collectionNav").classList.toggle(
         "hidden",
-        !(can("collection.view") || can("collection.edit"))
+        !(can("collection.view") || can("collection.edit") ||
+          can("collection.event.delete") || can("collection.history.clear"))
       );
     }
 
@@ -346,6 +367,7 @@ async function loadRegistrationState() {
 /* SEITENNAVIGATION */
 function showPage(p) {
   page = p;
+
   document.querySelectorAll("[data-page]").forEach(button => {
     button.classList.toggle("active", button.dataset.page === p);
   });
@@ -362,6 +384,7 @@ function showPage(p) {
   };
 
   if ($("pageTitle")) $("pageTitle").textContent = titles[p] || "RIVIERA";
+
   renderPage().catch(error => {
     console.error(error);
     msg(error.message);
@@ -385,7 +408,9 @@ async function renderPage() {
 
 function noAccess(content) {
   content.innerHTML = '<div class="panel">Du hast für diesen Bereich keine Berechtigung.</div>';
-}/* MITGLIEDER UND AUFGABEN */
+}
+
+/* MITGLIEDER UND AUFGABEN */
 async function renderMembers(content) {
   const mayViewMembers = can("members.view") || can("members.manage") ||
     can("members.rank.edit") || can("members.tasks.view") || can("members.tasks.edit");
@@ -466,11 +491,13 @@ async function renderMembers(content) {
     button.onclick = async () => {
       const rankText = prompt(`Neuen Rang für ${button.dataset.name} eingeben (1–12):`, button.dataset.rank);
       if (rankText === null) return;
+
       const rank = Number(rankText);
       if (!Number.isInteger(rank) || rank < 1 || rank > 12) {
         alert("Der Rang muss eine ganze Zahl zwischen 1 und 12 sein.");
         return;
       }
+
       try {
         await rpc("admin_update_member", {
           target_user: button.dataset.id,
@@ -486,12 +513,16 @@ async function renderMembers(content) {
     button.onclick = async () => {
       const title = prompt(`Neue Aufgabe für ${button.dataset.name}:`);
       if (title === null || !title.trim()) return;
+
       const description = prompt("Beschreibung der Aufgabe (optional):", "");
       if (description === null) return;
+
       try {
         const { error } = await db.from("member_tasks").insert({
-          user_id: button.dataset.id, title: title.trim(),
-          description: description.trim(), created_by: session.user.id
+          user_id: button.dataset.id,
+          title: title.trim(),
+          description: description.trim(),
+          created_by: session.user.id
         });
         if (error) throw error;
         await renderMembers(content);
@@ -503,11 +534,14 @@ async function renderMembers(content) {
     button.onclick = async () => {
       const title = prompt("Aufgabe bearbeiten:", button.dataset.title);
       if (title === null || !title.trim()) return;
+
       const description = prompt("Beschreibung:", button.dataset.description);
       if (description === null) return;
+
       try {
         const { error } = await db.from("member_tasks").update({
-          title: title.trim(), description: description.trim(),
+          title: title.trim(),
+          description: description.trim(),
           updated_at: new Date().toISOString()
         }).eq("id", button.dataset.id);
         if (error) throw error;
@@ -518,7 +552,7 @@ async function renderMembers(content) {
 
   content.querySelectorAll(".delete-task").forEach(button => {
     button.onclick = async () => {
-      if (!confirm("Diese Aufgabe wirklich entfernen?")) return;
+      if (!confirmAction("Diese Aufgabe wirklich entfernen?")) return;
       try {
         const { error } = await db.from("member_tasks").delete().eq("id", button.dataset.id);
         if (error) throw error;
@@ -529,7 +563,7 @@ async function renderMembers(content) {
 
   content.querySelectorAll(".remove-member").forEach(button => {
     button.onclick = async () => {
-      if (!confirm("Dieses Mitglied wirklich entfernen?")) return;
+      if (!confirmAction("Dieses Mitglied wirklich entfernen?")) return;
       try {
         await rpc("remove_member", { target_user: button.dataset.id });
         await renderMembers(content);
@@ -543,7 +577,8 @@ async function renderAttendance(content) {
   if (!can("attendance.view") && !can("attendance.edit")) return noAccess(content);
 
   const { data: members, error } = await db.from("profiles")
-    .select("id,username,display_name,rank").eq("active", true)
+    .select("id,username,display_name,rank")
+    .eq("active", true)
     .order("rank", { ascending: false });
   if (error) throw error;
 
@@ -558,17 +593,20 @@ async function renderAttendance(content) {
   const end = dateKey(days[0]);
 
   const { data: records, error: recordError } = await db.from("attendance")
-    .select("user_id,day,status").gte("day", start).lte("day", end);
+    .select("user_id,day,status")
+    .gte("day", start)
+    .lte("day", end);
   if (recordError) throw recordError;
 
   const lookup = new Map((records || []).map(record => [
-    record.user_id + "|" + record.day, record.status
+    record.user_id + "|" + record.day,
+    record.status
   ]));
 
   content.innerHTML = `
     <div class="panel">
       <h2>Letzte 28 Tage</h2>
-      <div class="subtle">Jeder Status wird dauerhaft gespeichert; nur die sichtbare 28-Tage-Ansicht rolliert weiter.</div>
+      <div class="subtle">Der neueste Tag steht links. Die Ansicht rolliert täglich weiter.</div>
       <div class="attendance-grid">
         <table>
           <thead><tr><th>Mitglied</th>${days.map(date => `<th>${date.toLocaleDateString("de-DE", {day:"2-digit", month:"2-digit"})}</th>`).join("")}</tr></thead>
@@ -617,24 +655,31 @@ async function renderAttendance(content) {
       const stat = (stats || []).find(x => x.user_id === member.id);
       const row = content.querySelector(`[data-stat="${member.id}"]`);
       if (!row) return;
-      const name = esc(member.username || member.display_name || "Mitglied");
+
       const counts = stat
         ? [stat.present_count, stat.absent_count, stat.unexcused_count, stat.excused_count]
         : [0, 0, 0, 0];
-      row.innerHTML = `<td>${name}</td>${counts.map(number => `<td>${number}</td>`).join("")}`;
+
+      row.innerHTML = `<td>${esc(member.username || member.display_name || "Mitglied")}</td>${counts.map(number => `<td>${number}</td>`).join("")}`;
     });
   }
 }
 
 /* WOCHENABGABE */
 async function renderWeeklySubmission(content) {
-  if (!can("weekly_submission.view")) return noAccess(content);
+  if (!can("weekly_submission.view") &&
+      !can("weekly_submission.edit") &&
+      !can("weekly_submission.delete") &&
+      !can("weekly_submission.history.clear")) return noAccess(content);
 
   const mayCreateOrEdit = can("weekly_submission.edit");
   const mayChangeStatus = can("weekly_submission.status");
+  const mayDelete = can("weekly_submission.delete");
+  const mayClear = can("weekly_submission.history.clear");
 
   const { data: members, error: memberError } = await db.from("profiles")
-    .select("id,username,display_name,rank,active").eq("active", true)
+    .select("id,username,display_name,rank,active")
+    .eq("active", true)
     .order("rank", { ascending: false });
   if (memberError) throw memberError;
 
@@ -645,6 +690,7 @@ async function renderWeeklySubmission(content) {
 
   const submissionIds = (submissions || []).map(item => item.id);
   let assignments = [];
+
   if (submissionIds.length > 0) {
     const { data, error } = await db.from("weekly_submission_members")
       .select("id,submission_id,user_id,submitted,submitted_at")
@@ -673,16 +719,15 @@ async function renderWeeklySubmission(content) {
     ${mayCreateOrEdit ? `
       <div class="panel">
         <h2>Neue Wochenabgabe erstellen</h2>
-        <p class="subtle">Wähle ein Item, die gemeinsame Anzahl, eine Frist und die Mitglieder, die diese Abgabe leisten sollen.</p>
+        <p class="subtle">Wähle ein Item, die Anzahl pro Mitglied, eine Frist und die Mitglieder.</p>
         <form id="weeklySubmissionForm">
           <div class="grid-two">
             <label class="field">Item<input id="weeklyItemName" type="text" placeholder="z. B. Metall" required maxlength="120"></label>
-            <label class="field">Anzahl pro Mitglied<input id="weeklyQuantity" type="number" min="1" step="1" placeholder="z. B. 100" required></label>
+            <label class="field">Anzahl pro Mitglied<input id="weeklyQuantity" type="number" min="1" step="1" required></label>
           </div>
           <label class="field">Abgabefrist<input id="weeklyDueDate" type="date" required></label>
           <div class="field">
             <strong>Mitglieder auswählen</strong>
-            <div class="subtle">Die ausgewählte Anzahl gilt für jedes Mitglied einzeln.</div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0;">
               <button type="button" class="outline-button small" id="weeklySelectAll">Alle auswählen</button>
               <button type="button" class="outline-button small" id="weeklySelectNone">Auswahl aufheben</button>
@@ -691,21 +736,27 @@ async function renderWeeklySubmission(content) {
               ${members.map(member => `
                 <label class="checkline" style="display:flex; gap:10px; padding:6px 0;">
                   <input type="checkbox" class="weekly-member-check" value="${member.id}">
-                  <span>${esc(member.username || member.display_name || "Mitglied")} <span class="subtle"> · ${esc(getRankName(member.rank))}</span></span>
-                </label>`).join("") || '<div class="subtle">Keine aktiven Mitglieder gefunden.</div>'}
+                  <span>${esc(member.username || member.display_name || "Mitglied")} · ${esc(getRankName(member.rank))}</span>
+                </label>`).join("")}
             </div>
           </div>
           <button class="gold-button" type="submit">Wochenabgabe erstellen</button>
         </form>
       </div>` : ""}
     <div class="panel">
-      <h2>Wochenabgaben & Verlauf</h2>
-      <p class="subtle">Grün bedeutet abgegeben, Rot bedeutet noch nicht abgegeben. Die Historie bleibt gespeichert.</p>
+      <div class="toolbar" style="justify-content:space-between;">
+        <div>
+          <h2>Wochenabgaben & Verlauf</h2>
+          <p class="subtle">Grün bedeutet abgegeben, Rot bedeutet noch nicht abgegeben.</p>
+        </div>
+        ${mayClear ? `<button type="button" class="outline-button danger" id="clearWeeklyHistory">Gesamten Verlauf löschen</button>` : ""}
+      </div>
       <div id="weeklyHistory" style="max-height:620px; overflow-y:auto; padding-right:6px;">
         ${submissions.length ? submissions.map(submission => {
           const assigned = assignmentsBySubmission.get(submission.id) || [];
           const submittedCount = assigned.filter(item => item.submitted).length;
           const openCount = assigned.length - submittedCount;
+
           return `
             <div class="panel" style="margin-bottom:14px;">
               <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:flex-start;">
@@ -715,8 +766,10 @@ async function renderWeeklySubmission(content) {
                   <div class="subtle">Erstellt: ${new Date(submission.created_at).toLocaleString("de-DE")}</div>
                 </div>
                 <div style="text-align:right;">
-                  <strong>${submittedCount} / ${assigned.length} abgegeben</strong>                  <div class="subtle">${openCount} noch offen</div>
+                  <strong>${submittedCount} / ${assigned.length} abgegeben</strong>
+                  <div class="subtle">${openCount} noch offen</div>
                   ${mayCreateOrEdit ? `<button type="button" class="outline-button small weekly-edit" data-id="${submission.id}" data-item="${esc(submission.item_name)}" data-quantity="${submission.quantity}" data-date="${submission.due_date}">Angaben bearbeiten</button>` : ""}
+                  ${mayDelete ? `<button type="button" class="outline-button small danger weekly-delete" data-id="${submission.id}" data-item="${esc(submission.item_name)}">Abgabe löschen</button>` : ""}
                 </div>
               </div>
               <div style="margin-top:12px;">
@@ -731,26 +784,55 @@ async function renderWeeklySubmission(content) {
                       </div>
                       ${mayChangeStatus ? `<button type="button" class="${assignment.submitted ? "outline-button" : "gold-button"} small weekly-status" data-id="${assignment.id}" data-submitted="${assignment.submitted}">${assignment.submitted ? "Zurück auf offen" : "Als abgegeben markieren"}</button>` : ""}
                     </div>`;
-                }).join("") : '<div class="subtle">Für diese Wochenabgabe wurden keine Mitglieder gespeichert.</div>'}
+                }).join("") : '<div class="subtle">Keine Mitglieder zugeordnet.</div>'}
               </div>
             </div>`;
         }).join("") : '<div class="subtle">Es wurden noch keine Wochenabgaben erstellt.</div>'}
       </div>
     </div>`;
 
-  const selectAllButton = $("weeklySelectAll");
-  const selectNoneButton = $("weeklySelectNone");
-  if (selectAllButton) selectAllButton.onclick = () => {
-    content.querySelectorAll(".weekly-member-check").forEach(check => { check.checked = true; });
-  };
-  if (selectNoneButton) selectNoneButton.onclick = () => {
-    content.querySelectorAll(".weekly-member-check").forEach(check => { check.checked = false; });
-  };
+  $("weeklySelectAll")?.addEventListener("click", () => {
+    content.querySelectorAll(".weekly-member-check").forEach(check => check.checked = true);
+  });
+
+  $("weeklySelectNone")?.addEventListener("click", () => {
+    content.querySelectorAll(".weekly-member-check").forEach(check => check.checked = false);
+  });
+
+  $("clearWeeklyHistory")?.addEventListener("click", async () => {
+    if (!confirmAction("Wirklich den gesamten Wochenabgabe-Verlauf einschließlich aller Mitglieder-Zuordnungen löschen?")) return;
+
+    try {
+      await rpc("clear_weekly_submission_history");
+      alert("Der Wochenabgabe-Verlauf wurde gelöscht.");
+      await renderWeeklySubmission(content);
+    } catch (error) {
+      alert(error.message || "Der Verlauf konnte nicht gelöscht werden.");
+    }
+  });
+
+  content.querySelectorAll(".weekly-delete").forEach(button => {
+    button.onclick = async () => {
+      if (!confirmAction(`Die Wochenabgabe "${button.dataset.item}" wirklich löschen? Zugehörige Mitglieder-Status werden ebenfalls gelöscht.`)) return;
+
+      try {
+        button.disabled = true;
+        await rpc("delete_weekly_submission", {
+          target_submission: button.dataset.id
+        });
+        await renderWeeklySubmission(content);
+      } catch (error) {
+        button.disabled = false;
+        alert(error.message || "Die Wochenabgabe konnte nicht gelöscht werden.");
+      }
+    };
+  });
 
   const createForm = $("weeklySubmissionForm");
   if (createForm) {
     createForm.onsubmit = async event => {
       event.preventDefault();
+
       const itemName = $("weeklyItemName")?.value.trim();
       const quantity = Number($("weeklyQuantity")?.value);
       const dueDate = $("weeklyDueDate")?.value;
@@ -759,15 +841,19 @@ async function renderWeeklySubmission(content) {
       if (!itemName) return alert("Bitte einen Itemnamen eingeben.");
       if (!Number.isInteger(quantity) || quantity < 1) return alert("Bitte eine gültige Anzahl eingeben.");
       if (!dueDate) return alert("Bitte eine Abgabefrist auswählen.");
-      if (memberIds.length === 0) return alert("Bitte mindestens ein Mitglied auswählen.");
+      if (!memberIds.length) return alert("Bitte mindestens ein Mitglied auswählen.");
 
       try {
         const submitButton = createForm.querySelector('button[type="submit"]');
         if (submitButton) submitButton.disabled = true;
+
         await rpc("create_weekly_submission", {
-          p_item_name: itemName, p_quantity: quantity,
-          p_due_date: dueDate, p_member_ids: memberIds
+          p_item_name: itemName,
+          p_quantity: quantity,
+          p_due_date: dueDate,
+          p_member_ids: memberIds
         });
+
         alert("Die Wochenabgabe wurde erstellt.");
         await renderWeeklySubmission(content);
       } catch (error) {
@@ -782,30 +868,42 @@ async function renderWeeklySubmission(content) {
     button.onclick = async () => {
       const newItem = prompt("Itemname ändern:", button.dataset.item);
       if (newItem === null || !newItem.trim()) return;
+
       const newQuantityText = prompt("Anzahl pro Mitglied ändern:", button.dataset.quantity);
       if (newQuantityText === null) return;
+
       const newQuantity = Number(newQuantityText);
-      if (!Number.isInteger(newQuantity) || newQuantity < 1) return alert("Die Anzahl muss eine ganze Zahl ab 1 sein.");
+      if (!Number.isInteger(newQuantity) || newQuantity < 1) {
+        return alert("Die Anzahl muss eine ganze Zahl ab 1 sein.");
+      }
+
       const newDate = prompt("Neue Abgabefrist (JJJJ-MM-TT):", button.dataset.date);
       if (newDate === null) return;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) return alert("Bitte das Datum im Format JJJJ-MM-TT eingeben.");
+
       try {
         await rpc("update_weekly_submission", {
-          p_submission_id: button.dataset.id, p_item_name: newItem.trim(),
-          p_quantity: newQuantity, p_due_date: newDate
+          p_submission_id: button.dataset.id,
+          p_item_name: newItem.trim(),
+          p_quantity: newQuantity,
+          p_due_date: newDate
         });
         await renderWeeklySubmission(content);
-      } catch (error) { alert(error.message || "Die Wochenabgabe konnte nicht bearbeitet werden."); }
+      } catch (error) {
+        alert(error.message || "Die Wochenabgabe konnte nicht bearbeitet werden.");
+      }
     };
   });
 
   content.querySelectorAll(".weekly-status").forEach(button => {
     button.onclick = async () => {
       const nextStatus = button.dataset.submitted !== "true";
+
       try {
         button.disabled = true;
         await rpc("set_weekly_submission_status", {
-          p_assignment_id: button.dataset.id, p_submitted: nextStatus
+          p_assignment_id: button.dataset.id,
+          p_submitted: nextStatus
         });
         await renderWeeklySubmission(content);
       } catch (error) {
@@ -816,31 +914,52 @@ async function renderWeeklySubmission(content) {
   });
 }
 
-/* LAGER MIT LIVE-ITEM-SUCHE UND LÖSCHPROTOKOLL */
+/* LAGER */
 async function renderStorage(content, key) {
   const prefix = key;
   const viewPermission = prefix + ".view";
   const itemsPermission = prefix + ".items";
   const movePermission = prefix + ".move";
   const removePermission = prefix + ".items.remove";
+  const deleteLogPermission = prefix + ".logs.delete";
+  const clearLogPermission = prefix + ".logs.clear";
 
-  if (!can(viewPermission) && !can(itemsPermission) && !can(movePermission) && !can(removePermission)) {
-    return noAccess(content);
-  }
+  if (
+    !can(viewPermission) && !can(itemsPermission) &&
+    !can(movePermission) && !can(removePermission) &&
+    !can(deleteLogPermission) && !can(clearLogPermission)
+  ) return noAccess(content);
 
   const { data: items, error } = await db.from("inventory_items")
-    .select("id,name,quantity").eq("storage", prefix).eq("active", true).order("name");
+    .select("id,name,quantity")
+    .eq("storage", prefix)
+    .eq("active", true)
+    .order("name");
   if (error) throw error;
 
   const { data: logs, error: logError } = await db.from("inventory_logs")
     .select("id,action,item_name,quantity,note,created_at,actor_name")
-    .eq("storage", prefix).order("created_at", { ascending: false }).limit(200);
+    .eq("storage", prefix)
+    .order("created_at", { ascending: false })
+    .limit(200);
   if (logError) throw logError;
+
+  const storageNames = {
+    main_storage: "Hauptlager",
+    leader_storage: "Leaderlager",
+    weapon_storage: "Waffenlager"
+  };
 
   content.innerHTML = `
     <div class="panel">
       <h2>Bestand & Buchungen</h2>
-      ${can(itemsPermission) ? `<form id="newItem" class="inline-form"><input id="itemName" placeholder="Neues Item anlegen" required><button class="gold-button small">Item hinzufügen</button></form>` : ""}
+
+      ${can(itemsPermission) ? `
+        <form id="newItem" class="inline-form">
+          <input id="itemName" placeholder="Neues Item anlegen" required>
+          <button class="gold-button small">Item hinzufügen</button>
+        </form>` : ""}
+
       ${can(movePermission) ? `
         <form id="moveItem" class="toolbar">
           <label class="field">Item suchen
@@ -854,41 +973,68 @@ async function renderStorage(content, key) {
           <label class="field">Bemerkung<input id="moveNote" placeholder="Bemerkung"></label>
           <button class="gold-button">Buchen</button>
         </form>` : ""}
-      <div class="grid-two">
+
+      <div class="toolbar" style="justify-content:space-between;">
+        <h3>Gesamtbestand</h3>
+      </div>
+
+      <div class="table-wrap scroll-box">
+        <table>
+          <thead>
+            <tr><th>Item</th><th>Anzahl</th>${can(removePermission) ? "<th>Aktion</th>" : ""}</tr>
+          </thead>
+          <tbody>
+            ${items.map(item => `
+              <tr>
+                <td>${esc(item.name)}</td>
+                <td>${item.quantity}</td>
+                ${can(removePermission) ? `<td><button class="outline-button small danger remove-storage-item" data-id="${item.id}" data-name="${esc(item.name)}">Entfernen</button></td>` : ""}
+              </tr>`).join("") || `<tr><td colspan="${can(removePermission) ? 3 : 2}">Noch keine Items vorhanden.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="toolbar" style="justify-content:space-between; align-items:center;">
         <div>
-          <h3>Gesamtbestand</h3>
-          <div class="table-wrap scroll-box">
-            <table>
-              <thead><tr><th>Item</th><th>Anzahl</th>${can(removePermission) ? "<th>Aktion</th>" : ""}</tr></thead>
-              <tbody>
-                ${items.map(item => `
-                  <tr>
-                    <td>${esc(item.name)}</td><td>${item.quantity}</td>
-                    ${can(removePermission) ? `<td><button class="outline-button small danger remove-storage-item" data-id="${item.id}" data-name="${esc(item.name)}">Entfernen</button></td>` : ""}
-                  </tr>`).join("") || `<tr><td colspan="${can(removePermission) ? 3 : 2}">Noch keine Items vorhanden.</td></tr>`}
-              </tbody>
-            </table>
-          </div>
+          <h2>Lagerprotokolle – ${storageNames[prefix] || prefix}</h2>
+          <p class="subtle">Die letzten 200 Einträge werden angezeigt.</p>
         </div>
-        <div>
-          <h3>Lagerprotokolle</h3>
-          <div class="panel scroll-box">
-            ${logs.map(log => {
-              const isDelete = log.action === "delete" || log.action === "remove";
-              const actionLabel = log.action === "in" ? "Eingelagert" :
-                log.action === "out" ? "Ausgelagert" : "Gelöscht";
-              return `
-                <div class="log-entry">
-                  <strong>${esc(log.actor_name || "Mitglied")}</strong>
-                  <div>${actionLabel}: ${esc(log.item_name)}${isDelete ? "" : ` × ${log.quantity}`}</div>
-                  ${isDelete
-                    ? `<div style="color:#e53935; font-weight:bold;">Item wurde aus dem Lager entfernt</div>`
-                    : `<div class="subtle">Bemerkung: ${esc(log.note || "–")}</div>`}
-                  <div class="subtle">${new Date(log.created_at).toLocaleString("de-DE")}</div>
-                </div><hr>`;
-            }).join("") || '<div class="subtle">Noch keine Protokolle.</div>'}
-          </div>
-        </div>
+        ${can(clearLogPermission) ? `<button type="button" class="outline-button danger" id="clearStorageLogs">Verlauf löschen</button>` : ""}
+      </div>
+
+      ${can(clearLogPermission) ? `
+        <label class="checkline" style="margin:10px 0;">
+          <input type="checkbox" id="resetStorageStock">
+          Bestand aller aktiven Items beim Löschen ebenfalls auf 0 setzen
+        </label>` : ""}
+
+      <div class="panel scroll-box">
+        ${logs.map(log => {
+          const isDelete = log.action === "delete" || log.action === "remove";
+          const actionLabel = log.action === "in" ? "Eingelagert" :
+            log.action === "out" ? "Ausgelagert" : "Gelöscht";
+
+          return `
+            <div class="log-entry">
+              <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                <strong>${esc(log.actor_name || "Mitglied")}</strong>
+                ${can(deleteLogPermission) ? `
+                  <button type="button" class="outline-button small danger delete-storage-log"
+                    data-id="${log.id}" data-item="${esc(log.item_name)}"
+                    data-action="${log.action}" data-quantity="${log.quantity}">
+                    Eintrag löschen
+                  </button>` : ""}
+              </div>
+              <div>${actionLabel}: ${esc(log.item_name)}${isDelete ? "" : ` × ${log.quantity}`}</div>
+              ${isDelete
+                ? `<div style="color:#e53935; font-weight:bold;">Item wurde aus dem Lager entfernt</div>`
+                : `<div class="subtle">Bemerkung: ${esc(log.note || "–")}</div>`}
+              <div class="subtle">${new Date(log.created_at).toLocaleString("de-DE")}</div>
+            </div>
+            <hr>`;
+        }).join("") || '<div class="subtle">Noch keine Protokolle.</div>'}
       </div>
     </div>`;
 
@@ -898,10 +1044,16 @@ async function renderStorage(content, key) {
       event.preventDefault();
       const itemNameField = $("itemName");
       if (!itemNameField) return;
+
       try {
-        await rpc("add_inventory_item", { storage_name: prefix, item_name: itemNameField.value.trim() });
+        await rpc("add_inventory_item", {
+          storage_name: prefix,
+          item_name: itemNameField.value.trim()
+        });
         await renderStorage(content, key);
-      } catch (error) { alert(error.message); }
+      } catch (error) {
+        alert(error.message);
+      }
     };
   }
 
@@ -915,6 +1067,7 @@ async function renderStorage(content, key) {
       const search = searchField.value.trim().toLowerCase();
       selectedField.value = "";
       if (selectedInfo) selectedInfo.textContent = "";
+
       const matches = items.filter(item => item.name.toLowerCase().includes(search));
 
       if (!search || matches.length === 0) {
@@ -924,9 +1077,12 @@ async function renderStorage(content, key) {
       }
 
       suggestions.innerHTML = matches.map(item => `
-        <button type="button" class="outline-button" data-id="${item.id}" data-name="${esc(item.name)}" data-quantity="${item.quantity}" style="display:block; width:100%; text-align:left; margin-bottom:5px;">
-          ${esc(item.name)} <span class="subtle"> – Bestand: ${item.quantity}</span>
+        <button type="button" class="outline-button" data-id="${item.id}"
+          data-name="${esc(item.name)}" data-quantity="${item.quantity}"
+          style="display:block; width:100%; text-align:left; margin-bottom:5px;">
+          ${esc(item.name)} <span class="subtle">– Bestand: ${item.quantity}</span>
         </button>`).join("");
+
       suggestions.style.display = "block";
 
       suggestions.querySelectorAll("button").forEach(button => {
@@ -934,10 +1090,14 @@ async function renderStorage(content, key) {
           selectedField.value = button.dataset.id;
           searchField.value = button.dataset.name;
           suggestions.style.display = "none";
-          if (selectedInfo) selectedInfo.textContent = "Ausgewählt: " + button.dataset.name + " · Bestand: " + button.dataset.quantity;
+
+          if (selectedInfo) {
+            selectedInfo.textContent = "Ausgewählt: " + button.dataset.name + " · Bestand: " + button.dataset.quantity;
+          }
         };
       });
     }
+
     searchField.oninput = showSuggestions;
     searchField.onfocus = showSuggestions;
   }
@@ -946,31 +1106,45 @@ async function renderStorage(content, key) {
   if (moveItemForm) {
     moveItemForm.onsubmit = async event => {
       event.preventDefault();
+
       const itemId = $("moveSelect");
       const quantity = $("moveQty");
       const action = $("moveAction");
       const note = $("moveNote");
 
-      if (!itemId || !itemId.value) return alert("Bitte zuerst ein vorhandenes Item aus den Vorschlägen auswählen.");
-      if (!quantity || !action || !note) return alert("Ein Lager-Eingabefeld fehlt.");
+      if (!itemId || !itemId.value) {
+        return alert("Bitte zuerst ein vorhandenes Item aus den Vorschlägen auswählen.");
+      }
+
+      if (!quantity || !action || !note) {
+        return alert("Ein Lager-Eingabefeld fehlt.");
+      }
 
       const amount = Number(quantity.value);
-      if (!Number.isInteger(amount) || amount < 1) return alert("Bitte eine gültige Anzahl eingeben.");
+      if (!Number.isInteger(amount) || amount < 1) {
+        return alert("Bitte eine gültige Anzahl eingeben.");
+      }
 
       try {
         await rpc("move_inventory_item", {
-          item_id: itemId.value, move_action: action.value,
-          move_quantity: amount, move_note: note.value
+          item_id: itemId.value,
+          move_action: action.value,
+          move_quantity: amount,
+          move_note: note.value
         });
         await renderStorage(content, key);
-      } catch (error) { alert(error.message); }
+      } catch (error) {
+        alert(error.message);
+      }
     };
   }
 
   content.querySelectorAll(".remove-storage-item").forEach(button => {
     button.onclick = async () => {
       const itemName = button.dataset.name || "dieses Item";
-      if (!confirm(`"${itemName}" wirklich aus dem Lager entfernen?\n\nDer Artikel wird deaktiviert. Die bisherigen Lagerprotokolle bleiben erhalten.`)) return;
+
+      if (!confirmAction(`"${itemName}" wirklich aus dem Lager entfernen?\n\nDer Artikel wird deaktiviert. Die bisherigen Lagerprotokolle bleiben erhalten.`)) return;
+
       try {
         button.disabled = true;
         await rpc("remove_inventory_item", { target_item: button.dataset.id });
@@ -981,6 +1155,62 @@ async function renderStorage(content, key) {
       }
     };
   });
+
+  content.querySelectorAll(".delete-storage-log").forEach(button => {
+    button.onclick = async () => {
+      const action = button.dataset.action;
+      const amount = button.dataset.quantity;
+
+      let warning = `Protokolleintrag für "${button.dataset.item}" löschen?`;
+
+      if (action === "in" || action === "out") {
+        warning += "\n\nDie zugehörige Lagerbuchung wird dabei rückgängig gemacht.";
+      } else {
+        warning += "\n\nDer entfernte Artikel wird dadurch nicht wieder aktiviert.";
+      }
+
+      if (!confirmAction(warning)) return;
+
+      try {
+        button.disabled = true;
+        await rpc("delete_inventory_log", {
+          target_log: button.dataset.id
+        });
+        await renderStorage(content, key);
+      } catch (error) {
+        button.disabled = false;
+        alert(error.message || "Der Protokolleintrag konnte nicht gelöscht werden.");
+      }
+    };
+  });
+
+  const clearLogsButton = $("clearStorageLogs");
+  if (clearLogsButton) {
+    clearLogsButton.onclick = async () => {
+      const resetStock = $("resetStorageStock")?.checked || false;
+
+      const warning = resetStock
+        ? `Den gesamten Verlauf von ${storageNames[prefix]} löschen und alle aktiven Bestände auf 0 setzen?`
+        : `Den gesamten Verlauf von ${storageNames[prefix]} löschen?\n\nDie aktuellen Lagerbestände bleiben unverändert.`;
+
+      if (!confirmAction(warning)) return;
+
+      try {
+        clearLogsButton.disabled = true;
+
+        await rpc("clear_inventory_history", {
+          target_storage: prefix,
+          reset_stock: resetStock
+        });
+
+        alert("Der Lagerverlauf wurde gelöscht.");
+        await renderStorage(content, key);
+      } catch (error) {
+        clearLogsButton.disabled = false;
+        alert(error.message || "Der Lagerverlauf konnte nicht gelöscht werden.");
+      }
+    };
+  }
 }
 
 /* ADMIN UND RECHTE */
@@ -991,10 +1221,12 @@ async function renderAdmin(content) {
 
   const { data: members, error } = await db.from("profiles")
     .select("id,username,display_name,rank,role,active")
-    .eq("active", true).order("username");
+    .eq("active", true)
+    .order("username");
   if (error) throw error;
 
-  const mayGrant = profile.role === "founder_admin" || profile.role === "admin" || can("permissions.grant");
+  const mayGrant = profile.role === "founder_admin" ||
+    profile.role === "admin" || can("permissions.grant");
 
   content.innerHTML = `
     <div class="panel">
@@ -1036,9 +1268,11 @@ async function renderAdmin(content) {
 
   async function loadChecks() {
     if (!select) return;
+
     const target = select.value;
     const { data, error } = await db.from("member_permissions")
-      .select("permission").eq("user_id", target);
+      .select("permission")
+      .eq("user_id", target);
     if (error) throw error;
 
     const current = new Set((data || []).map(item => item.permission));
@@ -1048,7 +1282,7 @@ async function renderAdmin(content) {
     checks.innerHTML = PERMISSIONS.map(([key, label]) => `
       <label class="checkline">
         <input type="checkbox" value="${key}" ${current.has(key) ? "checked" : ""}>
-        ${label}
+        ${esc(label)}
       </label>`).join("");
   }
 
@@ -1061,13 +1295,19 @@ async function renderAdmin(content) {
   if (mayGrant && saveButton) {
     saveButton.onclick = async () => {
       const checks = $("permissionChecks");
-      const permissions = checks ? [...checks.querySelectorAll("input:checked")].map(input => input.value) : [];
+      const permissions = checks
+        ? [...checks.querySelectorAll("input:checked")].map(input => input.value)
+        : [];
+
       try {
         await rpc("set_member_permissions", {
-          target_user: select.value, new_permissions: permissions
+          target_user: select.value,
+          new_permissions: permissions
         });
         msg("Berechtigungen gespeichert.");
-      } catch (error) { alert(error.message); }
+      } catch (error) {
+        alert(error.message);
+      }
     };
   }
 
@@ -1075,9 +1315,13 @@ async function renderAdmin(content) {
   if (toggleButton) {
     toggleButton.onclick = async () => {
       try {
-        registrationOpen = await rpc("set_registration_open", { new_open: !registrationOpen });
+        registrationOpen = await rpc("set_registration_open", {
+          new_open: !registrationOpen
+        });
         await renderAdmin(content);
-      } catch (error) { alert(error.message); }
+      } catch (error) {
+        alert(error.message);
+      }
     };
   }
 
@@ -1086,28 +1330,43 @@ async function renderAdmin(content) {
     appointButton.onclick = async () => {
       const secondAdmin = $("secondAdmin");
       if (!secondAdmin) return alert("Bitte zuerst ein Mitglied auswählen.");
+
       try {
-        await rpc("appoint_second_admin", { target_user: secondAdmin.value });
+        await rpc("appoint_second_admin", {
+          target_user: secondAdmin.value
+        });
         alert("Zweiter Admin ernannt.");
         await boot();
-      } catch (error) { alert(error.message); }
+      } catch (error) {
+        alert(error.message);
+      }
     };
   }
-}/* AKTIVES SAMMELN */
+}
+
+/* AKTIVES SAMMELN */
 async function renderCollection(content) {
-  const mayView = can("collection.view") || can("collection.edit");
+  const mayView = can("collection.view") || can("collection.edit") ||
+    can("collection.event.delete") || can("collection.history.clear") ||
+    can("collection.quote.reset");
+
   const mayEdit = can("collection.edit");
+  const mayDeleteEvent = can("collection.event.delete");
+  const mayClearHistory = can("collection.history.clear");
+  const mayResetQuotes = can("collection.quote.reset");
+
   if (!mayView) return noAccess(content);
 
   const [membersResult, eventsResult, participantsResult] = await Promise.all([
     db.from("profiles")
-      .select("id,username,display_name,rank")
+      .select("id,username,display_name,rank,created_at")
       .eq("active", true)
       .order("username"),
+
     db.from("collection_events")
       .select("id,item_name,quantity,created_by,created_at")
-      .order("created_at", { ascending: false })
-      .limit(250),
+      .order("created_at", { ascending: false }),
+
     db.from("collection_participants")
       .select("id,event_id,user_id")
   ]);
@@ -1119,27 +1378,40 @@ async function renderCollection(content) {
   const members = membersResult.data || [];
   const events = eventsResult.data || [];
   const participants = participantsResult.data || [];
+
   const memberById = new Map(members.map(member => [member.id, member]));
   const participantsByEvent = new Map();
   const participationCounts = new Map(members.map(member => [member.id, 0]));
+  const eligibleEvents = new Map(members.map(member => [member.id, 0]));
 
   participants.forEach(participant => {
     if (!participantsByEvent.has(participant.event_id)) {
       participantsByEvent.set(participant.event_id, []);
     }
+
     participantsByEvent.get(participant.event_id).push(participant.user_id);
-    participationCounts.set(
-      participant.user_id,
-      (participationCounts.get(participant.user_id) || 0) + 1
-    );
+
+    if (participationCounts.has(participant.user_id)) {
+      participationCounts.set(
+        participant.user_id,
+        participationCounts.get(participant.user_id) + 1
+      );
+    }
   });
 
-  const totalEvents = events.length;
-  const eventCountLabel = `${totalEvents} ${totalEvents === 1 ? "Sammelaktion" : "Sammelaktionen"}`;
+  members.forEach(member => {
+    const joinedAt = member.created_at ? new Date(member.created_at) : new Date(0);
+    const eligible = events.filter(event => new Date(event.created_at) >= joinedAt).length;
+    eligibleEvents.set(member.id, eligible);
+  });
+
   const memberName = id => {
     const member = memberById.get(id);
-    return member ? (member.username || member.display_name || "Mitglied") : "Unbekanntes Mitglied";
+    return member
+      ? (member.username || member.display_name || "Mitglied")
+      : "Unbekanntes Mitglied";
   };
+
   const formatDateTime = value => value
     ? new Date(value).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })
     : "–";
@@ -1172,29 +1444,39 @@ async function renderCollection(content) {
               `).join("") || '<p class="subtle">Keine aktiven Mitglieder gefunden.</p>'}
             </div>
           </div>
-          <p class="subtle">Die eingetragene Menge ist die Gesamtmenge der Aktion. Sie wird nicht auf die Mitglieder aufgeteilt. Jedes ausgewählte Mitglied zählt einmal als Teilnahme.</p>
+          <p class="subtle">Die eingetragene Menge ist die Gesamtmenge der Aktion. Jedes ausgewählte Mitglied zählt einmal als Teilnahme.</p>
           <button type="submit" class="gold-button" id="saveCollection">Sammelaktion speichern</button>
           <p id="collectionMessage" class="subtle" aria-live="polite"></p>
         </form>
-      </section>
-    ` : ""}
+      </section>` : ""}
 
     <section class="panel">
-      <h2>Teilnahmequote</h2>
-      <p class="subtle">Berechnung: Teilnahmen eines Mitglieds geteilt durch ${eventCountLabel} × 100. Es zählt jede Sammelaktion einmal, nicht die gesammelte Menge.</p>
+      <div class="toolbar" style="justify-content:space-between;">
+        <div>
+          <h2>Teilnahmequote</h2>
+          <p class="subtle">Die Quote wird ab dem Beitrittsdatum des jeweiligen Mitglieds berechnet.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          ${mayResetQuotes ? `<button type="button" class="outline-button danger" id="resetCollectionQuotes">Quoten zurücksetzen</button>` : ""}
+          ${mayClearHistory ? `<button type="button" class="outline-button danger" id="clearCollectionHistory">Gesamten Verlauf löschen</button>` : ""}
+        </div>
+      </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Mitglied</th><th>Teilnahmen</th><th>Quote</th></tr></thead>
+          <thead><tr><th>Mitglied</th><th>Teilnahmen</th><th>Mögliche Aktionen</th><th>Quote</th></tr></thead>
           <tbody>
             ${members.map(member => {
               const count = participationCounts.get(member.id) || 0;
-              const percentage = totalEvents ? (count / totalEvents) * 100 : 0;
+              const total = eligibleEvents.get(member.id) || 0;
+              const percentage = total ? (count / total) * 100 : 0;
+
               return `<tr>
                 <td>${esc(member.username || member.display_name || "Mitglied")}</td>
                 <td>${count}</td>
+                <td>${total}</td>
                 <td>${percentage.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %</td>
               </tr>`;
-            }).join("") || '<tr><td colspan="3">Keine Mitglieder vorhanden.</td></tr>'}
+            }).join("") || '<tr><td colspan="4">Keine Mitglieder vorhanden.</td></tr>'}
           </tbody>
         </table>
       </div>
@@ -1202,10 +1484,11 @@ async function renderCollection(content) {
 
     <section class="panel">
       <h2>Sammelverlauf</h2>
-      <p class="subtle">Die neuesten Sammelaktionen stehen oben. Angezeigt werden maximal 250 Einträge.</p>
+      <p class="subtle">Die neuesten Sammelaktionen stehen oben.</p>
       <div class="collection-history" id="collectionHistory">
         ${events.map(event => {
           const ids = participantsByEvent.get(event.id) || [];
+
           return `
             <article class="collection-history-item">
               <div class="row-between">
@@ -1214,33 +1497,76 @@ async function renderCollection(content) {
               </div>
               <p class="subtle">${formatDateTime(event.created_at)} · Eingetragen von: ${esc(memberName(event.created_by))}</p>
               <p><strong>Teilnehmende (${ids.length}):</strong> ${ids.length ? ids.map(id => esc(memberName(id))).join(", ") : "Keine Angaben"}</p>
-            </article>
-          `;
+              ${mayDeleteEvent ? `<button type="button" class="outline-button small danger delete-collection-event" data-id="${event.id}" data-item="${esc(event.item_name)}">Diese Sammelaktion löschen</button>` : ""}
+            </article>`;
         }).join("") || '<p class="subtle">Bisher wurden keine Sammelaktionen eingetragen.</p>'}
       </div>
     </section>`;
 
-  if (!mayEdit) return;
+  $("collectionSelectAll")?.addEventListener("click", () => {
+    $("collectionMemberList")?.querySelectorAll('input[name="collectionMember"]')
+      .forEach(input => input.checked = true);
+  });
+
+  $("collectionSelectNone")?.addEventListener("click", () => {
+    $("collectionMemberList")?.querySelectorAll('input[name="collectionMember"]')
+      .forEach(input => input.checked = false);
+  });
+
+  content.querySelectorAll(".delete-collection-event").forEach(button => {
+    button.onclick = async () => {
+      if (!confirmAction(`Die Sammelaktion "${button.dataset.item}" wirklich löschen?\n\nDie zugehörigen Teilnahmen und Quoten werden ebenfalls entfernt.`)) return;
+
+      try {
+        button.disabled = true;
+        await rpc("delete_collection_event", {
+          target_event: button.dataset.id
+        });
+        await renderCollection(content);
+      } catch (error) {
+        button.disabled = false;
+        alert(error.message || "Die Sammelaktion konnte nicht gelöscht werden.");
+      }
+    };
+  });
+
+  $("clearCollectionHistory")?.addEventListener("click", async () => {
+    if (!confirmAction("Wirklich den gesamten Sammelverlauf einschließlich aller Teilnahmen und Quoten löschen?")) return;
+
+    try {
+      await rpc("clear_collection_history");
+      alert("Der gesamte Sammelverlauf wurde gelöscht. Alle Quoten stehen jetzt auf 0 %.");
+      await renderCollection(content);
+    } catch (error) {
+      alert(error.message || "Der Sammelverlauf konnte nicht gelöscht werden.");
+    }
+  });
+
+  $("resetCollectionQuotes")?.addEventListener("click", async () => {
+    if (!confirmAction("Alle Teilnahmequoten zurücksetzen?\n\nDabei werden alle Sammelaktionen und Teilnahmen gelöscht.")) return;
+
+    try {
+      await rpc("reset_collection_quotes");
+      alert("Die Teilnahmequoten wurden zurückgesetzt.");
+      await renderCollection(content);
+    } catch (error) {
+      alert(error.message || "Die Quoten konnten nicht zurückgesetzt werden.");
+    }
+  });
 
   const form = $("collectionForm");
   const memberList = $("collectionMemberList");
-  const selectAll = $("collectionSelectAll");
-  const selectNone = $("collectionSelectNone");
-  if (selectAll && memberList) {
-    selectAll.onclick = () => memberList.querySelectorAll('input[name="collectionMember"]').forEach(input => { input.checked = true; });
-  }
-  if (selectNone && memberList) {
-    selectNone.onclick = () => memberList.querySelectorAll('input[name="collectionMember"]').forEach(input => { input.checked = false; });
-  }
 
   if (form) {
     form.onsubmit = async event => {
       event.preventDefault();
+
       const itemName = $("collectionItem")?.value.trim();
       const quantity = Number($("collectionQuantity")?.value);
       const memberIds = memberList
         ? [...memberList.querySelectorAll('input[name="collectionMember"]:checked')].map(input => input.value)
         : [];
+
       const message = $("collectionMessage");
       const saveButton = $("saveCollection");
 
@@ -1248,6 +1574,7 @@ async function renderCollection(content) {
         if (!itemName) throw new Error("Bitte gib ein, was gesammelt wurde.");
         if (!Number.isInteger(quantity) || quantity < 1) throw new Error("Bitte gib eine gültige Gesamtmenge ein.");
         if (!memberIds.length) throw new Error("Bitte wähle mindestens ein Mitglied aus.");
+
         if (saveButton) saveButton.disabled = true;
         if (message) message.textContent = "Sammelaktion wird gespeichert…";
 
