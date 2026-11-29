@@ -50,11 +50,11 @@ const PERMISSIONS = [
   ["weapon_storage.logs.clear", "Waffenlager: gesamten Verlauf löschen"],
   ["permissions.grant", "Anderen Rechte vergeben"],
   ["registration.manage", "Registrierung öffnen/sperren"],
-  ["collection.view", "Aktives Sammeln ansehen"],
-  ["collection.edit", "Aktives Sammeln erstellen/bearbeiten"],
-  ["collection.event.delete", "Einzelne Sammelaktionen löschen"],
-  ["collection.history.clear", "Gesamten Sammelverlauf löschen"],
-  ["collection.quote.reset", "Abgabequoten zurücksetzen"]
+  ["collection.view", "Abgaben ansehen"],
+  ["collection.edit", "Abgaben eintragen"],
+  ["collection.event.delete", "Einzelne Abgaben löschen"],
+  ["collection.history.clear", "Gesamten Abgabeverlauf löschen"],
+  ["collection.quote.reset", "Abgaben zurücksetzen"]
 ];
 
 let db;
@@ -67,7 +67,8 @@ let bootInProgress = false;
 
 function usernameToInternalEmail(username) {
   const normalized = String(username || "")
-    .trim().toLowerCase()
+    .trim()
+    .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/\s+/g, ".")
@@ -355,7 +356,7 @@ function showPage(p) {
     "leader-storage": "Leaderlager",
     "weapon-storage": "Waffenlager",
     admin: "Admin & Rechte",
-    collection: "Aktives Sammeln"
+    collection: "Abgaben"
   };
 
   if ($("pageTitle")) $("pageTitle").textContent = titles[p] || "RIVIERA";
@@ -629,7 +630,9 @@ async function renderAttendance(content) {
       row.innerHTML = `<td>${esc(member.username || member.display_name || "Mitglied")}</td>${counts.map(number => `<td>${number}</td>`).join("")}`;
     });
   }
-}/* WOCHENABGABE */
+}
+
+/* WOCHENABGABE */
 async function renderWeeklySubmission(content) {
   if (!can("weekly_submission.view") &&
       !can("weekly_submission.edit") &&
@@ -1246,7 +1249,9 @@ async function renderAdmin(content) {
       } catch (error) { alert(error.message); }
     };
   }
-}/* AKTIVES SAMMELN */
+}
+
+/* ABGABEN */
 async function renderCollection(content) {
   const mayView = can("collection.view") || can("collection.edit") ||
     can("collection.event.delete") || can("collection.history.clear") ||
@@ -1261,7 +1266,7 @@ async function renderCollection(content) {
 
   const [membersResult, eventsResult, participantsResult] = await Promise.all([
     db.from("profiles")
-      .select("id,username,display_name,rank,created_at")
+      .select("id,username,display_name,rank")
       .eq("active", true)
       .order("username"),
 
@@ -1282,26 +1287,13 @@ async function renderCollection(content) {
   const participants = participantsResult.data || [];
 
   const memberById = new Map(members.map(member => [member.id, member]));
-  const eventById = new Map(events.map(event => [event.id, event]));
 
   const participantsByEvent = new Map();
-  const handInCounts = new Map(members.map(member => [member.id, 0]));
-  const eligibleEvents = new Map(members.map(member => [member.id, 0]));
 
-  // Alle Sammelaktionen zählen ab dem Beitrittsdatum jedes Mitglieds.
-  members.forEach(member => {
-    const joinedAt = member.created_at
-      ? new Date(member.created_at).getTime()
-      : 0;
+  // Jede gespeicherte Abgabe eines Mitglieds zählt genau einmal.
+  // Das Beitrittsdatum wird ausdrücklich nicht berücksichtigt.
+  const abgabeCounts = new Map(members.map(member => [member.id, 0]));
 
-    const eligibleCount = events.filter(event =>
-      new Date(event.created_at).getTime() >= joinedAt
-    ).length;
-
-    eligibleEvents.set(member.id, eligibleCount);
-  });
-
-  // Nur tatsächliche Abgaben zählen im Zähler.
   participants.forEach(participant => {
     if (!participantsByEvent.has(participant.event_id)) {
       participantsByEvent.set(participant.event_id, []);
@@ -1309,24 +1301,16 @@ async function renderCollection(content) {
 
     participantsByEvent.get(participant.event_id).push(participant.user_id);
 
-    const event = eventById.get(participant.event_id);
-    const member = memberById.get(participant.user_id);
-
-    if (!event || !member) return;
-
-    const eventTime = new Date(event.created_at).getTime();
-    const joinedAt = member.created_at
-      ? new Date(member.created_at).getTime()
-      : 0;
-
-    // Abgaben vor dem Beitritt werden nicht berücksichtigt.
-    if (eventTime >= joinedAt) {
-      handInCounts.set(
-        member.id,
-        (handInCounts.get(member.id) || 0) + 1
+    if (abgabeCounts.has(participant.user_id)) {
+      abgabeCounts.set(
+        participant.user_id,
+        abgabeCounts.get(participant.user_id) + 1
       );
     }
   });
+
+  // Das Mitglied mit den meisten Abgaben erhält 100 Prozent.
+  const highestAbgabeCount = Math.max(0, ...abgabeCounts.values());
 
   const memberName = id => {
     const member = memberById.get(id);
@@ -1345,10 +1329,10 @@ async function renderCollection(content) {
   content.innerHTML = `
     ${mayEdit ? `
       <section class="panel">
-        <h2>Neue Sammelaktion</h2>
+        <h2>Neue Abgabe eintragen</h2>
 
         <form id="collectionForm">
-          <label class="field">Was wurde gesammelt?
+          <label class="field">Was wurde abgegeben?
             <input id="collectionItem"
               type="text"
               maxlength="120"
@@ -1356,7 +1340,7 @@ async function renderCollection(content) {
               placeholder="z. B. Metall, Holz, Material">
           </label>
 
-          <label class="field">Gesamtmenge
+          <label class="field">Menge
             <input id="collectionQuantity"
               type="number"
               min="1"
@@ -1367,7 +1351,7 @@ async function renderCollection(content) {
 
           <div class="field">
             <div class="row-between">
-              <strong>Abgebende Mitglieder</strong>
+              <strong>Mitglieder auswählen</strong>
 
               <div class="button-row">
                 <button type="button" class="small-button" id="collectionSelectAll">
@@ -1375,7 +1359,7 @@ async function renderCollection(content) {
                 </button>
 
                 <button type="button" class="small-button" id="collectionSelectNone">
-                  Auswahl löschen
+                  Auswahl aufheben
                 </button>
               </div>
             </div>
@@ -1395,14 +1379,14 @@ async function renderCollection(content) {
           </div>
 
           <p class="subtle">
-            Die eingetragene Menge ist die Gesamtmenge der Aktion.
-            Jedes ausgewählte Mitglied zählt einmal als Abgabe.
+            Jede ausgewählte Person erhält eine eigene Abgabe.
+            Die Menge wird im Verlauf gespeichert.
           </p>
 
           <button type="submit"
             class="gold-button"
             id="saveCollection">
-            Sammelaktion speichern
+            Abgabe speichern
           </button>
 
           <p id="collectionMessage" class="subtle" aria-live="polite"></p>
@@ -1413,10 +1397,11 @@ async function renderCollection(content) {
     <section class="panel">
       <div class="toolbar" style="justify-content:space-between;">
         <div>
-          <h2>Abgabequote</h2>
+          <h2>Abgabequoten</h2>
           <p class="subtle">
-            Es zählen nur Sammelaktionen ab dem Beitrittsdatum des jeweiligen Mitglieds.
-            Auch Sammelaktionen ohne eigene Abgabe werden mitgezählt.
+            Das Mitglied mit den meisten Abgaben hat 100 %.
+            Alle anderen Quoten werden im Verhältnis zu diesem Wert berechnet.
+            Das Beitrittsdatum spielt keine Rolle.
           </p>
         </div>
 
@@ -1425,7 +1410,7 @@ async function renderCollection(content) {
             <button type="button"
               class="outline-button danger"
               id="resetCollectionQuotes">
-              Abgabequoten zurücksetzen
+              Abgaben zurücksetzen
             </button>
           ` : ""}
 
@@ -1445,22 +1430,21 @@ async function renderCollection(content) {
             <tr>
               <th>Mitglied</th>
               <th>Eigene Abgaben</th>
-              <th>Sammelaktionen seit Beitritt</th>
               <th>Quote</th>
             </tr>
           </thead>
 
           <tbody>
             ${members.map(member => {
-              const count = handInCounts.get(member.id) || 0;
-              const total = eligibleEvents.get(member.id) || 0;
-              const percentage = total ? (count / total) * 100 : 0;
+              const count = abgabeCounts.get(member.id) || 0;
+              const percentage = highestAbgabeCount > 0
+                ? (count / highestAbgabeCount) * 100
+                : 0;
 
               return `
                 <tr>
                   <td>${esc(member.username || member.display_name || "Mitglied")}</td>
                   <td>${count}</td>
-                  <td>${total}</td>
                   <td>
                     <strong>
                       ${percentage.toLocaleString("de-DE", {
@@ -1470,15 +1454,15 @@ async function renderCollection(content) {
                   </td>
                 </tr>
               `;
-            }).join("") || '<tr><td colspan="4">Keine Mitglieder vorhanden.</td></tr>'}
+            }).join("") || '<tr><td colspan="3">Keine Mitglieder vorhanden.</td></tr>'}
           </tbody>
         </table>
       </div>
     </section>
 
     <section class="panel">
-      <h2>Sammelverlauf</h2>
-      <p class="subtle">Die neuesten Sammelaktionen stehen oben.</p>
+      <h2>Abgabeverlauf</h2>
+      <p class="subtle">Die neuesten Einträge stehen oben.</p>
 
       <div class="collection-history" id="collectionHistory">
         ${events.map(event => {
@@ -1499,7 +1483,7 @@ async function renderCollection(content) {
               </p>
 
               <p>
-                <strong>Abgebende (${ids.length}):</strong>
+                <strong>Abgaben (${ids.length}):</strong>
                 ${ids.length
                   ? ids.map(id => esc(memberName(id))).join(", ")
                   : "Keine Angaben"}
@@ -1510,12 +1494,12 @@ async function renderCollection(content) {
                   class="outline-button small danger delete-collection-event"
                   data-id="${esc(event.id)}"
                   data-item="${esc(event.item_name)}">
-                  Diese Sammelaktion löschen
+                  Diese Abgabe löschen
                 </button>
               ` : ""}
             </article>
           `;
-        }).join("") || '<p class="subtle">Bisher wurden keine Sammelaktionen eingetragen.</p>'}
+        }).join("") || '<p class="subtle">Bisher wurden keine Abgaben eingetragen.</p>'}
       </div>
     </section>
   `;
@@ -1535,7 +1519,7 @@ async function renderCollection(content) {
   content.querySelectorAll(".delete-collection-event").forEach(button => {
     button.onclick = async () => {
       if (!confirmAction(
-        `Die Sammelaktion "${button.dataset.item}" wirklich löschen?\n\n` +
+        `Den Eintrag "${button.dataset.item}" wirklich löschen?\n\n` +
         "Die zugehörigen Abgaben werden ebenfalls entfernt und die Quoten neu berechnet."
       )) return;
 
@@ -1549,42 +1533,42 @@ async function renderCollection(content) {
         await renderCollection(content);
       } catch (error) {
         button.disabled = false;
-        alert(error.message || "Die Sammelaktion konnte nicht gelöscht werden.");
+        alert(error.message || "Die Abgabe konnte nicht gelöscht werden.");
       }
     };
   });
 
   $("clearCollectionHistory")?.addEventListener("click", async () => {
     if (!confirmAction(
-      "Wirklich den gesamten Sammelverlauf einschließlich aller Abgaben löschen?\n\n" +
+      "Wirklich den gesamten Abgabeverlauf einschließlich aller Abgaben löschen?\n\n" +
       "Alle Quoten stehen danach auf 0 %."
     )) return;
 
     try {
       await rpc("clear_collection_history");
 
-      alert("Der gesamte Sammelverlauf wurde gelöscht. Alle Quoten stehen jetzt auf 0 %.");
+      alert("Der gesamte Abgabeverlauf wurde gelöscht. Alle Quoten stehen jetzt auf 0 %.");
 
       await renderCollection(content);
     } catch (error) {
-      alert(error.message || "Der Sammelverlauf konnte nicht gelöscht werden.");
+      alert(error.message || "Der Abgabeverlauf konnte nicht gelöscht werden.");
     }
   });
 
   $("resetCollectionQuotes")?.addEventListener("click", async () => {
     if (!confirmAction(
-      "Alle Abgabequoten zurücksetzen?\n\n" +
-      "Dabei werden alle Sammelaktionen und Abgaben gelöscht."
+      "Alle Abgaben zurücksetzen?\n\n" +
+      "Dabei werden alle gespeicherten Abgaben gelöscht und alle Quoten auf 0 % gesetzt."
     )) return;
 
     try {
       await rpc("reset_collection_quotes");
 
-      alert("Die Abgabequoten wurden zurückgesetzt.");
+      alert("Alle Abgaben wurden zurückgesetzt.");
 
       await renderCollection(content);
     } catch (error) {
-      alert(error.message || "Die Quoten konnten nicht zurückgesetzt werden.");
+      alert(error.message || "Die Abgaben konnten nicht zurückgesetzt werden.");
     }
   });
 
@@ -1608,11 +1592,11 @@ async function renderCollection(content) {
 
       try {
         if (!itemName) {
-          throw new Error("Bitte gib ein, was gesammelt wurde.");
+          throw new Error("Bitte gib ein, was abgegeben wurde.");
         }
 
         if (!Number.isInteger(quantity) || quantity < 1) {
-          throw new Error("Bitte gib eine gültige Gesamtmenge ein.");
+          throw new Error("Bitte gib eine gültige Menge ein.");
         }
 
         if (!memberIds.length) {
@@ -1620,7 +1604,7 @@ async function renderCollection(content) {
         }
 
         if (saveButton) saveButton.disabled = true;
-        if (message) message.textContent = "Sammelaktion wird gespeichert…";
+        if (message) message.textContent = "Abgabe wird gespeichert…";
 
         await rpc("create_collection_event", {
           p_item_name: itemName,
@@ -1629,11 +1613,11 @@ async function renderCollection(content) {
         });
 
         await renderCollection(content);
-        msg("Sammelaktion erfolgreich gespeichert.");
+        msg("Abgabe erfolgreich gespeichert.");
       } catch (error) {
         if (message) {
           message.textContent =
-            error.message || "Die Sammelaktion konnte nicht gespeichert werden.";
+            error.message || "Die Abgabe konnte nicht gespeichert werden.";
         }
 
         if (saveButton) saveButton.disabled = false;
