@@ -783,8 +783,8 @@ async function renderWeeklySubmission(content) {
       try {
         button.disabled = true;
         await rpc("delete_weekly_submission", {
-          target_submission: button.dataset.id
-        });
+  p_submission_id: button.dataset.id
+});
         await renderWeeklySubmission(content);
       } catch (error) {
         button.disabled = false;
@@ -1122,9 +1122,9 @@ async function renderStorage(content, key) {
       try {
         clearLogsButton.disabled = true;
         await rpc("clear_inventory_history", {
-          target_storage: prefix,
-          reset_stock: resetStock
-        });
+  p_storage: prefix,
+  p_reset_stock: resetStock
+});
         alert("Der Lagerverlauf wurde gelöscht.");
         await renderStorage(content, key);
       } catch (error) {
