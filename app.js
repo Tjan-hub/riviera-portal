@@ -1099,7 +1099,9 @@ async function renderStorage(content, key) {
 
       try {
         button.disabled = true;
-        await rpc("delete_inventory_log", { p_log_id: logId: button.dataset.id });
+        await rpc("delete_inventory_log", {
+  p_log_id: button.dataset.id
+});
         await renderStorage(content, key);
       } catch (error) {
         button.disabled = false;
