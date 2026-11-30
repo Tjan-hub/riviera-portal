@@ -55,6 +55,11 @@ const PERMISSIONS = [
   ["collection.event.delete", "Einzelne Abgaben löschen"],
   ["collection.history.clear", "Gesamten Abgabeverlauf löschen"],
   ["collection.quote.reset", "Abgaben zurücksetzen"]
+  ["protocols.view", "Protokolle ansehen"],
+  ["protocols.create", "Protokolle erstellen"],
+  ["protocols.edit", "Protokolle bearbeiten"],
+  ["protocols.delete", "Protokolle löschen"],
+
 ];
 
 let db;
