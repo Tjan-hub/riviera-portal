@@ -1,64 +1,81 @@
-/* RIVIERA – Frontend */
 
-const $ = (id) => document.getElementById(id);
+/* =========================================================
+   RIVIERA – MITGLIEDERPORTAL
+   Neues Rang-, Rechte- und Aufgabenverwaltungssystem
+   Schreibaktionen laufen über Supabase-RPCs
+   ========================================================= */
+
+const $ = id => document.getElementById(id);
 
 const STATUS = ["Anwesend", "Abwesend", "Unentschuldigt", "Abgemeldet"];
 const STATUS_COLORS = ["#27ae60", "#e67e22", "#e53935", "#a855f7"];
 
 const RANK_NAMES = {
-  12: "Patron", 11: "Don", 10: "El Cabeza", 9: "El Contador",
-  8: "El Asesor", 7: "El Diablo", 6: "El Calavera",
-  5: "El Capitan", 4: "Sicario", 3: "Soldado",
-  2: "El Hermano", 1: "El Novato"
+  12: "Patron",
+  11: "Don",
+  10: "El Cabeza",
+  9: "El Contador",
+  8: "El Asesor",
+  7: "El Diablo",
+  6: "El Calavera",
+  5: "El Capitan",
+  4: "Sicario",
+  3: "Soldado",
+  2: "El Hermano",
+  1: "El Novato"
 };
 
-function getRankName(rank) {
-  return RANK_NAMES[Number(rank)] || `Rang ${rank}`;
-}
-
 const PERMISSIONS = [
-  ["members.view", "Mitglieder ansehen"],
-  ["members.manage", "Mitglieder hinzufügen/bearbeiten"],
-  ["members.rank.edit", "Mitgliederränge bearbeiten"],
-  ["members.tasks.view", "Aufgaben ansehen"],
-  ["members.tasks.edit", "Aufgaben zuweisen/bearbeiten"],
-  ["members.remove", "Mitglieder entfernen"],
-  ["attendance.view", "Anwesenheit ansehen"],
-  ["attendance.edit", "Anwesenheit bearbeiten"],
-  ["weekly_submission.view", "Wochenabgabe ansehen"],
-  ["weekly_submission.edit", "Wochenabgabe erstellen/bearbeiten"],
-  ["weekly_submission.status", "Wochenabgabe-Status ändern"],
-  ["weekly_submission.delete", "Einzelne Wochenabgaben löschen"],
-  ["weekly_submission.history.clear", "Gesamten Wochenabgabe-Verlauf löschen"],
-  ["main_storage.view", "Hauptlager ansehen"],
-  ["main_storage.items", "Hauptlager: Items hinzufügen"],
-  ["main_storage.move", "Hauptlager: Ein-/Auslagern"],
-  ["main_storage.items.remove", "Hauptlager: Items entfernen"],
-  ["main_storage.logs.delete", "Hauptlager: Protokolleinträge löschen"],
-  ["main_storage.logs.clear", "Hauptlager: gesamten Verlauf löschen"],
-  ["leader_storage.view", "Leaderlager ansehen"],
-  ["leader_storage.items", "Leaderlager: Items hinzufügen"],
-  ["leader_storage.move", "Leaderlager: Ein-/Auslagern"],
-  ["leader_storage.items.remove", "Leaderlager: Items entfernen"],
-  ["leader_storage.logs.delete", "Leaderlager: Protokolleinträge löschen"],
-  ["leader_storage.logs.clear", "Leaderlager: gesamten Verlauf löschen"],
-  ["weapon_storage.view", "Waffenlager ansehen"],
-  ["weapon_storage.items", "Waffenlager: Items hinzufügen"],
-  ["weapon_storage.move", "Waffenlager: Ein-/Auslagern"],
-  ["weapon_storage.items.remove", "Waffenlager: Items entfernen"],
-  ["weapon_storage.logs.delete", "Waffenlager: Protokolleinträge löschen"],
-  ["weapon_storage.logs.clear", "Waffenlager: gesamten Verlauf löschen"],
-  ["permissions.grant", "Anderen Rechte vergeben"],
-  ["registration.manage", "Registrierung öffnen/sperren"],
-  ["collection.view", "Abgaben ansehen"],
-  ["collection.edit", "Abgaben eintragen"],
-  ["collection.event.delete", "Einzelne Abgaben löschen"],
-  ["collection.history.clear", "Gesamten Abgabeverlauf löschen"],
-  ["collection.quote.reset", "Abgaben zurücksetzen"],
-  ["protocols.view", "Protokolle ansehen"],
-  ["protocols.create", "Protokolle erstellen"],
-  ["protocols.edit", "Protokolle bearbeiten"],
-  ["protocols.delete", "Protokolle löschen"]
+  ["members.view", "Mitglieder ansehen", "Mitglieder"],
+  ["members.manage", "Mitglieder verwalten", "Mitglieder"],
+  ["members.rank.edit", "Mitgliederränge bearbeiten", "Mitglieder"],
+  ["members.tasks.view", "Aufgaben ansehen", "Mitglieder"],
+  ["members.tasks.edit", "Aufgaben verwalten und zuweisen", "Mitglieder"],
+  ["members.remove", "Mitglieder entfernen", "Mitglieder"],
+
+  ["attendance.view", "Anwesenheit ansehen", "Anwesenheit"],
+  ["attendance.edit", "Anwesenheit bearbeiten", "Anwesenheit"],
+
+  ["weekly_submission.view", "Wochenabgaben ansehen", "Wochenabgabe"],
+  ["weekly_submission.edit", "Wochenabgaben erstellen/bearbeiten", "Wochenabgabe"],
+  ["weekly_submission.status", "Abgabestatus ändern", "Wochenabgabe"],
+  ["weekly_submission.delete", "Einzelne Wochenabgaben löschen", "Wochenabgabe"],
+  ["weekly_submission.history.clear", "Gesamten Wochenabgabe-Verlauf löschen", "Wochenabgabe"],
+
+  ["main_storage.view", "Hauptlager ansehen", "Hauptlager"],
+  ["main_storage.items", "Items hinzufügen", "Hauptlager"],
+  ["main_storage.move", "Ein- und auslagern", "Hauptlager"],
+  ["main_storage.items.remove", "Items entfernen", "Hauptlager"],
+  ["main_storage.logs.delete", "Protokolleinträge löschen", "Hauptlager"],
+  ["main_storage.logs.clear", "Gesamten Verlauf löschen", "Hauptlager"],
+
+  ["leader_storage.view", "Leaderlager ansehen", "Leaderlager"],
+  ["leader_storage.items", "Items hinzufügen", "Leaderlager"],
+  ["leader_storage.move", "Ein- und auslagern", "Leaderlager"],
+  ["leader_storage.items.remove", "Items entfernen", "Leaderlager"],
+  ["leader_storage.logs.delete", "Protokolleinträge löschen", "Leaderlager"],
+  ["leader_storage.logs.clear", "Gesamten Verlauf löschen", "Leaderlager"],
+
+  ["weapon_storage.view", "Waffenlager ansehen", "Waffenlager"],
+  ["weapon_storage.items", "Items hinzufügen", "Waffenlager"],
+  ["weapon_storage.move", "Ein- und auslagern", "Waffenlager"],
+  ["weapon_storage.items.remove", "Items entfernen", "Waffenlager"],
+  ["weapon_storage.logs.delete", "Protokolleinträge löschen", "Waffenlager"],
+  ["weapon_storage.logs.clear", "Gesamten Verlauf löschen", "Waffenlager"],
+
+  ["permissions.grant", "Berechtigungen vergeben", "Administration"],
+  ["registration.manage", "Registrierung verwalten", "Administration"],
+
+  ["collection.view", "Abgaben ansehen", "Abgaben"],
+  ["collection.edit", "Abgaben eintragen", "Abgaben"],
+  ["collection.event.delete", "Einzelne Abgaben löschen", "Abgaben"],
+  ["collection.history.clear", "Gesamten Abgabeverlauf löschen", "Abgaben"],
+  ["collection.quote.reset", "Abgabenquoten zurücksetzen", "Abgaben"],
+
+  ["protocols.view", "Protokolle ansehen", "Protokolle"],
+  ["protocols.create", "Protokolle erstellen", "Protokolle"],
+  ["protocols.edit", "Protokolle bearbeiten", "Protokolle"],
+  ["protocols.delete", "Protokolle löschen", "Protokolle"]
 ];
 
 let db;
@@ -68,6 +85,10 @@ let page = "members";
 let authMode = "login";
 let registrationOpen = true;
 let bootInProgress = false;
+
+function getRankName(rank) {
+  return RANK_NAMES[Number(rank)] || "Kein Rang";
+}
 
 function usernameToInternalEmail(username) {
   const normalized = String(username || "")
@@ -83,6 +104,7 @@ function usernameToInternalEmail(username) {
   if (normalized.length < 3) {
     throw new Error("Der Benutzername muss mindestens 3 gültige Zeichen enthalten.");
   }
+
   return normalized + "@riviera.invalid";
 }
 
@@ -91,15 +113,18 @@ function msg(text, target = "globalMessage") {
   if (element) element.textContent = text || "";
 }
 
-function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, c => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;",
-    '"': "&quot;", "'": "&#39;"
-  }[c]));
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[character]));
 }
 
-function dateKey(d) {
-  return d.toISOString().slice(0, 10);
+function dateKey(date) {
+  return date.toISOString().slice(0, 10);
 }
 
 function formatDate(value) {
@@ -107,11 +132,20 @@ function formatDate(value) {
   return new Date(value + "T12:00:00").toLocaleDateString("de-DE");
 }
 
-function can(p) {
+function formatDateTime(value) {
+  if (!value) return "–";
+  return new Date(value).toLocaleString("de-DE");
+}
+
+function isAdmin() {
+  return !!profile &&
+    ["founder_admin", "admin"].includes(profile.role);
+}
+
+function can(permission) {
   return !!profile && (
-    profile.role === "founder_admin" ||
-    profile.role === "admin" ||
-    profile.permissions?.includes(p)
+    isAdmin() ||
+    profile.permissions?.includes(permission)
   );
 }
 
@@ -125,7 +159,30 @@ function confirmAction(message) {
   return window.confirm(message);
 }
 
-/* PROFIL LADEN */
+function showError(error) {
+  alert(error?.message || "Ein Fehler ist aufgetreten.");
+}
+
+function normalizePermissionResult(data) {
+  if (!Array.isArray(data)) return [];
+
+  return data
+    .map(item => typeof item === "string" ? item : item.permission)
+    .filter(Boolean);
+}
+
+function rankLabel(rank) {
+  return rank == null ? "Kein Rang" : `${rank} – ${getRankName(rank)}`;
+}
+
+function memberLabel(member) {
+  return member.username || member.display_name || "Mitglied";
+}
+
+/* =========================================================
+   PROFIL UND BERECHTIGUNGEN
+   ========================================================= */
+
 async function loadProfile() {
   const { data, error } = await db.from("profiles")
     .select("id,email,username,display_name,rank,role,active,created_at")
@@ -133,24 +190,26 @@ async function loadProfile() {
     .single();
 
   if (error) throw error;
+
   profile = data;
 
-  const { data: perms, error: permissionError } =
-    await db.from("member_permissions")
-      .select("permission")
-      .eq("user_id", profile.id);
-
-  if (permissionError) throw permissionError;
-  profile.permissions = (perms || []).map(x => x.permission);
+  const permissions = await rpc("get_my_permissions");
+  profile.permissions = normalizePermissionResult(permissions);
 }
 
-/* START */
+/* =========================================================
+   START UND AUTHENTIFIZIERUNG
+   ========================================================= */
+
 async function init() {
   const config = window.RIVIERA_CONFIG;
 
-  if (!config || !config.SUPABASE_URL ||
-      !config.SUPABASE_ANON_KEY ||
-      config.SUPABASE_URL.includes("DEIN-PROJEKT")) {
+  if (
+    !config ||
+    !config.SUPABASE_URL ||
+    !config.SUPABASE_ANON_KEY ||
+    config.SUPABASE_URL.includes("DEIN-PROJEKT")
+  ) {
     msg("Bitte zuerst config.js mit deinen Supabase-Projektdaten einrichten.", "authMessage");
     return;
   }
@@ -160,9 +219,13 @@ async function init() {
     return;
   }
 
-  db = window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY);
+  db = window.supabase.createClient(
+    config.SUPABASE_URL,
+    config.SUPABASE_ANON_KEY
+  );
 
   const { data, error } = await db.auth.getSession();
+
   if (error) {
     msg(error.message, "authMessage");
     return;
@@ -175,7 +238,6 @@ async function init() {
   });
 
   const authForm = $("authForm");
-  const logoutButton = $("logout");
 
   if (!authForm) {
     msg("Das Anmeldeformular wurde nicht gefunden.", "authMessage");
@@ -184,11 +246,9 @@ async function init() {
 
   authForm.onsubmit = authSubmit;
 
-  if (logoutButton) {
-    logoutButton.onclick = async () => {
-      await db.auth.signOut();
-    };
-  }
+  $("logout")?.addEventListener("click", async () => {
+    await db.auth.signOut();
+  });
 
   document.querySelectorAll("[data-page]").forEach(button => {
     button.onclick = () => showPage(button.dataset.page);
@@ -202,7 +262,6 @@ async function init() {
   await boot();
 }
 
-/* ANMELDEN / REGISTRIEREN */
 function setAuthMode(mode) {
   authMode = mode;
 
@@ -210,42 +269,46 @@ function setAuthMode(mode) {
     button.classList.toggle("active", button.dataset.authTab === mode);
   });
 
-  const submitButton = $("authSubmit");
-  const passwordField = $("password");
+  if ($("authSubmit")) {
+    $("authSubmit").textContent =
+      mode === "login" ? "Anmelden" : "Registrieren";
+  }
 
-  if (submitButton) submitButton.textContent = mode === "login" ? "Anmelden" : "Registrieren";
-  if (passwordField) passwordField.autocomplete = mode === "login" ? "current-password" : "new-password";
+  if ($("password")) {
+    $("password").autocomplete =
+      mode === "login" ? "current-password" : "new-password";
+  }
+
   msg("", "authMessage");
 }
 
-async function authSubmit(e) {
-  e.preventDefault();
+async function authSubmit(event) {
+  event.preventDefault();
 
-  const usernameField = $("username");
-  const passwordField = $("password");
-  const messageField = $("authMessage");
+  const username = $("username")?.value.trim();
+  const password = $("password")?.value;
+  const message = $("authMessage");
 
-  if (!usernameField || !passwordField || !messageField) {
-    msg("Anmeldefelder fehlen. Bitte prüfe die index.html.", "authMessage");
+  if (!username || !password) {
+    msg("Bitte Benutzername und Passwort eingeben.", "authMessage");
     return;
   }
 
-  messageField.textContent = "Bitte warten…";
+  if (message) message.textContent = "Bitte warten…";
 
   try {
-    const username = usernameField.value.trim();
-    const password = passwordField.value;
-
-    if (!username) throw new Error("Bitte deinen Benutzernamen eingeben.");
-    if (!password) throw new Error("Bitte dein Passwort eingeben.");
-
-    const internalEmail = usernameToInternalEmail(username);
+    const email = usernameToInternalEmail(username);
 
     if (authMode === "signup") {
       const { data, error } = await db.auth.signUp({
-        email: internalEmail,
+        email,
         password,
-        options: { data: { username, display_name: username } }
+        options: {
+          data: {
+            username,
+            display_name: username
+          }
+        }
       });
 
       if (error) throw error;
@@ -254,29 +317,35 @@ async function authSubmit(e) {
         session = data.session;
         await boot();
       } else {
-        messageField.textContent = "Registrierung angelegt. Bitte prüfe die Supabase-Einstellungen.";
+        msg(
+          "Registrierung angelegt. Bitte prüfe die Supabase-Einstellungen.",
+          "authMessage"
+        );
       }
     } else {
       const { data, error } = await db.auth.signInWithPassword({
-        email: internalEmail,
+        email,
         password
       });
 
       if (error) throw error;
-      if (!data.session) throw new Error("Anmeldung erfolgreich, aber keine Sitzung erhalten.");
+      if (!data.session) throw new Error("Keine Sitzung erhalten.");
 
       session = data.session;
-      messageField.textContent = "";
       await boot();
     }
   } catch (error) {
-    messageField.textContent = error.message || "Ein Fehler ist aufgetreten.";
+    msg(error.message, "authMessage");
   }
 }
 
-/* NACH DEM LOGIN */
+/* =========================================================
+   APP BOOT
+   ========================================================= */
+
 async function boot() {
   if (!db || bootInProgress) return;
+
   bootInProgress = true;
 
   try {
@@ -293,75 +362,25 @@ async function boot() {
     }
 
     await loadProfile();
-    if (!profile || !profile.active) throw new Error("Dieses Konto ist deaktiviert.");
+
+    if (!profile || !profile.active) {
+      throw new Error("Dieses Konto ist deaktiviert.");
+    }
 
     $("authView")?.classList.add("hidden");
     $("appView")?.classList.remove("hidden");
 
     if ($("currentUser")) {
-      $("currentUser").textContent = profile.username || profile.display_name || "Mitglied";
+      $("currentUser").textContent = memberLabel(profile);
     }
 
     if ($("rolePill")) {
-      $("rolePill").textContent =
-        profile.role === "founder_admin" ? "Gründer-Admin" :
-        profile.role === "admin" ? "Admin" : getRankName(profile.rank);
+      $("rolePill").textContent = isAdmin()
+        ? profile.role === "founder_admin" ? "Gründer-Admin" : "Admin"
+        : rankLabel(profile.rank);
     }
 
-    if ($("adminNav")) {
-      $("adminNav").classList.toggle(
-        "hidden",
-        !(profile.role === "founder_admin" || profile.role === "admin" || can("permissions.grant"))
-      );
-    }
-
-    if ($("collectionNav")) {
-      $("collectionNav").classList.toggle(
-        "hidden",
-        !(can("collection.view") || can("collection.edit") ||
-          can("collection.event.delete") || can("collection.history.clear") ||
-          can("collection.quote.reset"))
-      );
-    }
-
-    // Protokoll-Reiter dynamisch einblenden
-    const hasProtocolAccess =
-      can("protocols.view") ||
-      can("protocols.create") ||
-      can("protocols.edit") ||
-      can("protocols.delete");
-
-    let protocolNav = document.querySelector('[data-page="protocols"]');
-
-    if (hasProtocolAccess && !protocolNav) {
-      protocolNav = document.createElement("button");
-      protocolNav.type = "button";
-      protocolNav.dataset.page = "protocols";
-      protocolNav.textContent = "Protokolle";
-
-      const sampleNav = document.querySelector("[data-page]");
-      if (sampleNav) protocolNav.className = sampleNav.className;
-
-      const adminNav = $("adminNav");
-      const collectionNav = $("collectionNav");
-      const navParent =
-        adminNav?.parentElement ||
-        collectionNav?.parentElement ||
-        sampleNav?.parentElement;
-
-      if (navParent) {
-        if (adminNav && adminNav.parentElement === navParent) {
-          navParent.insertBefore(protocolNav, adminNav);
-        } else {
-          navParent.appendChild(protocolNav);
-        }
-      }
-    }
-
-    if (protocolNav) {
-      protocolNav.classList.toggle("hidden", !hasProtocolAccess);
-      protocolNav.onclick = () => showPage("protocols");
-    }
+    updateNavigation();
 
     await loadRegistrationState();
     await renderPage();
@@ -375,6 +394,105 @@ async function boot() {
   }
 }
 
+function updateNavigation() {
+  const adminAccess = isAdmin() || can("permissions.grant");
+
+  $("adminNav")?.classList.toggle("hidden", !adminAccess);
+
+  const collectionAccess = [
+    "collection.view",
+    "collection.edit",
+    "collection.event.delete",
+    "collection.history.clear",
+    "collection.quote.reset"
+  ].some(can);
+
+  $("collectionNav")?.classList.toggle("hidden", !collectionAccess);
+
+  let protocolNav = document.querySelector('[data-page="protocols"]');
+
+  const protocolAccess = [
+    "protocols.view",
+    "protocols.create",
+    "protocols.edit",
+    "protocols.delete"
+  ].some(can);
+
+  if (protocolAccess && !protocolNav) {
+    protocolNav = document.createElement("button");
+    protocolNav.type = "button";
+    protocolNav.dataset.page = "protocols";
+    protocolNav.textContent = "Protokolle";
+
+    const sample = document.querySelector("[data-page]");
+    if (sample) protocolNav.className = sample.className;
+
+    const navParent =
+      $("adminNav")?.parentElement ||
+      $("collectionNav")?.parentElement ||
+      sample?.parentElement;
+
+    if (navParent) {
+      if ($("adminNav")?.parentElement === navParent) {
+        navParent.insertBefore(protocolNav, $("adminNav"));
+      } else {
+        navParent.appendChild(protocolNav);
+      }
+    }
+  }
+
+  if (protocolNav) {
+    protocolNav.classList.toggle("hidden", !protocolAccess);
+    protocolNav.onclick = () => showPage("protocols");
+  }
+
+  document.querySelectorAll("[data-page]").forEach(button => {
+    const target = button.dataset.page;
+
+    const permissionMap = {
+      attendance: ["attendance.view", "attendance.edit"],
+      "weekly-submission": [
+        "weekly_submission.view",
+        "weekly_submission.edit",
+        "weekly_submission.status",
+        "weekly_submission.delete",
+        "weekly_submission.history.clear"
+      ],
+      "main-storage": [
+        "main_storage.view",
+        "main_storage.items",
+        "main_storage.move",
+        "main_storage.items.remove",
+        "main_storage.logs.delete",
+        "main_storage.logs.clear"
+      ],
+      "leader-storage": [
+        "leader_storage.view",
+        "leader_storage.items",
+        "leader_storage.move",
+        "leader_storage.items.remove",
+        "leader_storage.logs.delete",
+        "leader_storage.logs.clear"
+      ],
+      "weapon-storage": [
+        "weapon_storage.view",
+        "weapon_storage.items",
+        "weapon_storage.move",
+        "weapon_storage.items.remove",
+        "weapon_storage.logs.delete",
+        "weapon_storage.logs.clear"
+      ]
+    };
+
+    if (permissionMap[target]) {
+      button.classList.toggle(
+        "hidden",
+        !permissionMap[target].some(can)
+      );
+    }
+  });
+}
+
 async function loadRegistrationState() {
   try {
     registrationOpen = await rpc("get_registration_open");
@@ -383,12 +501,15 @@ async function loadRegistrationState() {
   }
 }
 
-/* SEITENNAVIGATION */
-function showPage(p) {
-  page = p;
+/* =========================================================
+   NAVIGATION
+   ========================================================= */
+
+function showPage(nextPage) {
+  page = nextPage;
 
   document.querySelectorAll("[data-page]").forEach(button => {
-    button.classList.toggle("active", button.dataset.page === p);
+    button.classList.toggle("active", button.dataset.page === nextPage);
   });
 
   const titles = {
@@ -403,7 +524,9 @@ function showPage(p) {
     protocols: "Protokolle"
   };
 
-  if ($("pageTitle")) $("pageTitle").textContent = titles[p] || "RIVIERA";
+  if ($("pageTitle")) {
+    $("pageTitle").textContent = titles[nextPage] || "RIVIERA";
+  }
 
   renderPage().catch(error => {
     console.error(error);
@@ -413,7 +536,10 @@ function showPage(p) {
 
 async function renderPage() {
   const content = $("pageContent");
-  if (!content) throw new Error("Der Seitenbereich wurde nicht gefunden.");
+
+  if (!content) {
+    throw new Error("Der Seitenbereich wurde nicht gefunden.");
+  }
 
   content.innerHTML = "";
   msg("");
@@ -421,186 +547,129 @@ async function renderPage() {
   if (page === "members") return renderMembers(content);
   if (page === "attendance") return renderAttendance(content);
   if (page === "weekly-submission") return renderWeeklySubmission(content);
-  if (page.endsWith("storage")) return renderStorage(content, page.replace("-", "_"));
+
+  if (page.endsWith("storage")) {
+    return renderStorage(content, page.replace("-", "_"));
+  }
+
   if (page === "admin") return renderAdmin(content);
   if (page === "collection") return renderCollection(content);
   if (page === "protocols") return renderProtocols(content);
 }
 
 function noAccess(content) {
-  content.innerHTML = '<div class="panel">Du hast für diesen Bereich keine Berechtigung.</div>';
+  content.innerHTML =
+    '<div class="panel">Du hast für diesen Bereich keine Berechtigung.</div>';
 }
 
-/* MITGLIEDER UND AUFGABEN */
-async function renderMembers(content) {
-  const mayViewMembers = can("members.view") || can("members.manage") ||
-    can("members.rank.edit") || can("members.tasks.view") || can("members.tasks.edit");
+/* =========================================================
+   MITGLIEDER – NUR ÜBERSICHT
+   ========================================================= */
 
-  if (!mayViewMembers) return noAccess(content);
+async function renderMembers(content) {
+  if (!can("members.view")) return noAccess(content);
 
   const { data: members, error } = await db.from("profiles")
     .select("id,username,display_name,rank,role,active")
     .eq("active", true)
     .order("rank", { ascending: false });
+
   if (error) throw error;
 
-  let tasks = [];
-  if (members.length > 0) {
-    const { data, error: taskError } = await db.from("member_tasks")
-      .select("id,user_id,title,description,created_at")
-      .in("user_id", members.map(member => member.id))
-      .order("created_at", { ascending: false });
-    if (taskError) throw taskError;
-    tasks = data || [];
+  let assignments = [];
+
+  if (can("members.tasks.view") || can("members.tasks.edit")) {
+    assignments = await rpc("get_member_task_assignments");
   }
 
   const tasksByMember = new Map();
-  tasks.forEach(task => {
-    if (!tasksByMember.has(task.user_id)) tasksByMember.set(task.user_id, []);
+
+  (assignments || []).forEach(task => {
+    if (!tasksByMember.has(task.user_id)) {
+      tasksByMember.set(task.user_id, []);
+    }
+
     tasksByMember.get(task.user_id).push(task);
   });
 
-  const mayEditRanks = can("members.manage") || can("members.rank.edit");
-  const mayEditTasks = can("members.tasks.edit");
-
   content.innerHTML = `
-    <div class="panel">
+    <section class="panel">
       <div class="toolbar">
         <div>
           <h2>Mitgliederübersicht</h2>
-          <div class="subtle">Rang 1 bis 12 · Rang 12 ist der höchste Rang</div>
+          <p class="subtle">
+            Rang 12 ist der höchste Rang. Aufgaben werden durch die Administration verwaltet.
+          </p>
         </div>
+        <strong>${members.length} Mitglieder</strong>
       </div>
+
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Mitglied</th><th>Rang</th><th>Aufgaben</th><th>Aktion</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Mitglied</th>
+              <th>Rang</th>
+              <th>Aufgaben</th>
+            </tr>
+          </thead>
+
           <tbody>
             ${members.map(member => {
-              const memberTasks = tasksByMember.get(member.id) || [];
-              const memberName = member.username || member.display_name || "Mitglied";
+              const tasks = tasksByMember.get(member.id) || [];
+
               return `
                 <tr>
-                  <td>${esc(memberName)}</td>
+                  <td>${esc(memberLabel(member))}</td>
+                  <td>${esc(rankLabel(member.rank))}</td>
                   <td>
-                    ${esc(getRankName(member.rank))}
-                    ${mayEditRanks ? `<button class="outline-button small edit-rank" data-id="${member.id}" data-name="${esc(memberName)}" data-rank="${member.rank}">Ändern</button>` : ""}
+                    ${can("members.tasks.view") || can("members.tasks.edit")
+                      ? tasks.length
+                        ? tasks.map(task => `
+                            <div class="task-entry">
+                              <strong>${esc(task.title)}</strong>
+                              ${task.description
+                                ? `<div class="subtle">${esc(task.description)}</div>`
+                                : ""}
+                              <div class="subtle">
+                                ${task.completed ? "Erledigt" : "Offen"}
+                              </div>
+                            </div>
+                          `).join("")
+                        : '<span class="subtle">Keine Aufgaben zugewiesen</span>'
+                      : '<span class="subtle">Keine Aufgabenberechtigung</span>'
+                    }
                   </td>
-                  <td>
-                    ${memberTasks.length ? memberTasks.map(task => `
-                      <div class="task-entry">
-                        <div>${esc(task.title)}</div>
-                        ${task.description ? `<div class="subtle">${esc(task.description)}</div>` : ""}
-                        ${mayEditTasks ? `
-                          <button class="outline-button small edit-task" data-id="${task.id}" data-title="${esc(task.title)}" data-description="${esc(task.description || "")}">Bearbeiten</button>
-                          <button class="outline-button small danger delete-task" data-id="${task.id}">Entfernen</button>
-                        ` : ""}
-                      </div>
-                    `).join("") : '<span class="subtle">Keine Aufgaben</span>'}
-                    ${mayEditTasks ? `<div><button class="gold-button small add-task" data-id="${member.id}" data-name="${esc(memberName)}">Aufgabe zuweisen</button></div>` : ""}
-                  </td>
-                  <td>
-                    ${can("members.remove") && member.role !== "founder_admin" ? `<button class="outline-button small danger remove-member" data-id="${member.id}">Entfernen</button>` : "–"}
-                  </td>
-                </tr>`;
+                </tr>
+              `;
             }).join("")}
           </tbody>
         </table>
       </div>
-    </div>`;
-
-  content.querySelectorAll(".edit-rank").forEach(button => {
-    button.onclick = async () => {
-      const rankText = prompt(`Neuen Rang für ${button.dataset.name} eingeben (1–12):`, button.dataset.rank);
-      if (rankText === null) return;
-      const rank = Number(rankText);
-      if (!Number.isInteger(rank) || rank < 1 || rank > 12) {
-        alert("Der Rang muss eine ganze Zahl zwischen 1 und 12 sein.");
-        return;
-      }
-      try {
-        await rpc("admin_update_member", {
-          target_user: button.dataset.id,
-          new_display_name: button.dataset.name,
-          new_rank: rank
-        });
-        await renderMembers(content);
-      } catch (error) { alert(error.message); }
-    };
-  });
-
-  content.querySelectorAll(".add-task").forEach(button => {
-    button.onclick = async () => {
-      const title = prompt(`Neue Aufgabe für ${button.dataset.name}:`);
-      if (title === null || !title.trim()) return;
-      const description = prompt("Beschreibung der Aufgabe (optional):", "");
-      if (description === null) return;
-      try {
-        const { error } = await db.from("member_tasks").insert({
-          user_id: button.dataset.id,
-          title: title.trim(),
-          description: description.trim(),
-          created_by: session.user.id
-        });
-        if (error) throw error;
-        await renderMembers(content);
-      } catch (error) { alert(error.message); }
-    };
-  });
-
-  content.querySelectorAll(".edit-task").forEach(button => {
-    button.onclick = async () => {
-      const title = prompt("Aufgabe bearbeiten:", button.dataset.title);
-      if (title === null || !title.trim()) return;
-      const description = prompt("Beschreibung:", button.dataset.description);
-      if (description === null) return;
-      try {
-        const { error } = await db.from("member_tasks").update({
-          title: title.trim(),
-          description: description.trim(),
-          updated_at: new Date().toISOString()
-        }).eq("id", button.dataset.id);
-        if (error) throw error;
-        await renderMembers(content);
-      } catch (error) { alert(error.message); }
-    };
-  });
-
-  content.querySelectorAll(".delete-task").forEach(button => {
-    button.onclick = async () => {
-      if (!confirmAction("Diese Aufgabe wirklich entfernen?")) return;
-      try {
-        const { error } = await db.from("member_tasks").delete().eq("id", button.dataset.id);
-        if (error) throw error;
-        await renderMembers(content);
-      } catch (error) { alert(error.message); }
-    };
-  });
-
-  content.querySelectorAll(".remove-member").forEach(button => {
-    button.onclick = async () => {
-      if (!confirmAction("Dieses Mitglied wirklich entfernen?")) return;
-      try {
-        await rpc("remove_member", { target_user: button.dataset.id });
-        await renderMembers(content);
-      } catch (error) { alert(error.message); }
-    };
-  });
+    </section>
+  `;
 }
 
-/* ANWESENHEIT */
+/* =========================================================
+   ANWESENHEIT
+   ========================================================= */
+
 async function renderAttendance(content) {
-  if (!can("attendance.view") && !can("attendance.edit")) return noAccess(content);
+  if (!can("attendance.view") && !can("attendance.edit")) {
+    return noAccess(content);
+  }
 
   const { data: members, error } = await db.from("profiles")
     .select("id,username,display_name,rank")
     .eq("active", true)
     .order("rank", { ascending: false });
+
   if (error) throw error;
 
-  const days = Array.from({ length: 28 }, (_, i) => {
+  const days = Array.from({ length: 28 }, (_, index) => {
     const date = new Date();
     date.setHours(12, 0, 0, 0);
-    date.setDate(date.getDate() - i);
+    date.setDate(date.getDate() - index);
     return date;
   });
 
@@ -611,340 +680,463 @@ async function renderAttendance(content) {
     .select("user_id,day,status")
     .gte("day", start)
     .lte("day", end);
+
   if (recordError) throw recordError;
 
   const lookup = new Map((records || []).map(record => [
-    record.user_id + "|" + record.day, record.status
+    record.user_id + "|" + record.day,
+    record.status
   ]));
 
   content.innerHTML = `
     <div class="panel">
       <h2>Letzte 28 Tage</h2>
-      <div class="subtle">Der neueste Tag steht links. Die Ansicht rolliert täglich weiter.</div>
+      <p class="subtle">Der neueste Tag steht links.</p>
+
       <div class="attendance-grid">
         <table>
-          <thead><tr><th>Mitglied</th>${days.map(date => `<th>${date.toLocaleDateString("de-DE", {day:"2-digit", month:"2-digit"})}</th>`).join("")}</tr></thead>
+          <thead>
+            <tr>
+              <th>Mitglied</th>
+              ${days.map(date => `
+                <th>${date.toLocaleDateString("de-DE", {
+                  day: "2-digit",
+                  month: "2-digit"
+                })}</th>
+              `).join("")}
+            </tr>
+          </thead>
+
           <tbody>
             ${members.map(member => `
               <tr>
-                <td>${esc(member.username || member.display_name || "Mitglied")}</td>
+                <td>${esc(memberLabel(member))}</td>
                 ${days.map(date => {
-                  const status = lookup.get(member.id + "|" + dateKey(date));
-                  return `<td>${can("attendance.edit")
-                    ? `<button class="attendance-cell" data-user="${member.id}" data-day="${dateKey(date)}" data-status="${status ?? -1}" style="background:${status == null ? "#393939" : STATUS_COLORS[status]}">${status == null ? "·" : STATUS[status].slice(0,1)}</button>`
-                    : `<span class="status status-${status ?? 0}">${status == null ? "–" : STATUS[status]}</span>`}</td>`;
+                  const status = lookup.get(
+                    member.id + "|" + dateKey(date)
+                  );
+
+                  return `
+                    <td>
+                      ${can("attendance.edit")
+                        ? `
+                          <button
+                            class="attendance-cell"
+                            data-user="${member.id}"
+                            data-day="${dateKey(date)}"
+                            data-status="${status ?? -1}"
+                            style="background:${status == null ? "#393939" : STATUS_COLORS[status]}">
+                            ${status == null ? "·" : STATUS[status]?.slice(0, 1)}
+                          </button>
+                        `
+                        : `
+                          <span class="status">
+                            ${status == null ? "–" : STATUS[status]}
+                          </span>
+                        `
+                      }
+                    </td>
+                  `;
                 }).join("")}
-              </tr>`).join("")}
+              </tr>
+            `).join("")}
           </tbody>
         </table>
       </div>
     </div>
+
     <div class="panel">
       <h2>Gesamtstatistik</h2>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Mitglied</th>${STATUS.map(status => `<th>${status}</th>`).join("")}</tr></thead>
-          <tbody>${members.map(member => `<tr data-stat="${member.id}"><td>${esc(member.username || member.display_name || "Mitglied")}</td><td colspan="4">Wird geladen …</td></tr>`).join("")}</tbody>
+          <thead>
+            <tr>
+              <th>Mitglied</th>
+              ${STATUS.map(status => `<th>${status}</th>`).join("")}
+            </tr>
+          </thead>
+          <tbody>
+            ${members.map(member => `
+              <tr data-stat="${member.id}">
+                <td>${esc(memberLabel(member))}</td>
+                <td colspan="4">Wird geladen …</td>
+              </tr>
+            `).join("")}
+          </tbody>
         </table>
       </div>
-    </div>`;
+    </div>
+  `;
 
   content.querySelectorAll(".attendance-cell").forEach(button => {
     button.onclick = async () => {
       const next = (Number(button.dataset.status) + 1) % 4;
+
       try {
         await rpc("set_attendance", {
           target_user: button.dataset.user,
           attendance_day: button.dataset.day,
           new_status: next
         });
+
         await renderAttendance(content);
-      } catch (error) { alert(error.message); }
+      } catch (error) {
+        showError(error);
+      }
     };
   });
 
-  const { data: stats, error: statsError } = await db.from("attendance_stats").select("*");
-  if (!statsError) {
-    members.forEach(member => {
-      const stat = (stats || []).find(x => x.user_id === member.id);
-      const row = content.querySelector(`[data-stat="${member.id}"]`);
-      if (!row) return;
-      const counts = stat
-        ? [stat.present_count, stat.absent_count, stat.unexcused_count, stat.excused_count]
-        : [0, 0, 0, 0];
-      row.innerHTML = `<td>${esc(member.username || member.display_name || "Mitglied")}</td>${counts.map(number => `<td>${number}</td>`).join("")}`;
-    });
-  }
-}/* WOCHENABGABE */
-async function renderWeeklySubmission(content) {
-  if (!can("weekly_submission.view") &&
-      !can("weekly_submission.edit") &&
-      !can("weekly_submission.delete") &&
-      !can("weekly_submission.history.clear")) return noAccess(content);
+  const { data: stats, error: statsError } =
+    await db.from("attendance_stats").select("*");
 
-  const mayCreateOrEdit = can("weekly_submission.edit");
+  if (statsError) throw statsError;
+
+  members.forEach(member => {
+    const stat = (stats || []).find(item => item.user_id === member.id);
+    const row = content.querySelector(`[data-stat="${member.id}"]`);
+
+    if (!row) return;
+
+    const counts = stat
+      ? [
+          stat.present_count,
+          stat.absent_count,
+          stat.unexcused_count,
+          stat.excused_count
+        ]
+      : [0, 0, 0, 0];
+
+    row.innerHTML =
+      `<td>${esc(memberLabel(member))}</td>` +
+      counts.map(number => `<td>${number || 0}</td>`).join("");
+  });
+}
+
+/* =========================================================
+   WOCHENABGABE
+   ========================================================= */
+
+async function renderWeeklySubmission(content) {
+  const allowed = [
+    "weekly_submission.view",
+    "weekly_submission.edit",
+    "weekly_submission.status",
+    "weekly_submission.delete",
+    "weekly_submission.history.clear"
+  ].some(can);
+
+  if (!allowed) return noAccess(content);
+
+  const mayCreate = can("weekly_submission.edit");
   const mayChangeStatus = can("weekly_submission.status");
   const mayDelete = can("weekly_submission.delete");
   const mayClear = can("weekly_submission.history.clear");
 
   const { data: members, error: memberError } = await db.from("profiles")
-    .select("id,username,display_name,rank,active")
+    .select("id,username,display_name,rank")
     .eq("active", true)
     .order("rank", { ascending: false });
+
   if (memberError) throw memberError;
 
-  const { data: submissions, error: submissionError } = await db.from("weekly_submissions")
-    .select("id,item_name,quantity,due_date,created_by,created_at")
-    .order("created_at", { ascending: false });
+  const { data: submissions, error: submissionError } =
+    await db.from("weekly_submissions")
+      .select("id,item_name,quantity,due_date,created_by,created_at")
+      .order("created_at", { ascending: false });
+
   if (submissionError) throw submissionError;
 
-  const submissionIds = (submissions || []).map(item => item.id);
+  const ids = (submissions || []).map(item => item.id);
   let assignments = [];
 
-  if (submissionIds.length > 0) {
+  if (ids.length) {
     const { data, error } = await db.from("weekly_submission_members")
       .select("id,submission_id,user_id,submitted,submitted_at")
-      .in("submission_id", submissionIds);
+      .in("submission_id", ids);
+
     if (error) throw error;
     assignments = data || [];
   }
 
-  const { data: allProfiles, error: profilesError } = await db.from("profiles")
-    .select("id,username,display_name");
-  if (profilesError) throw profilesError;
+  const { data: allProfiles, error: profileError } =
+    await db.from("profiles").select("id,username,display_name");
 
-  const profileNames = new Map((allProfiles || []).map(member => [
-    member.id, member.username || member.display_name || "Mitglied"
+  if (profileError) throw profileError;
+
+  const names = new Map((allProfiles || []).map(member => [
+    member.id,
+    memberLabel(member)
   ]));
 
-  const assignmentsBySubmission = new Map();
-  assignments.forEach(assignment => {
-    if (!assignmentsBySubmission.has(assignment.submission_id)) {
-      assignmentsBySubmission.set(assignment.submission_id, []);
+  const grouped = new Map();
+
+  assignments.forEach(item => {
+    if (!grouped.has(item.submission_id)) {
+      grouped.set(item.submission_id, []);
     }
-    assignmentsBySubmission.get(assignment.submission_id).push(assignment);
+    grouped.get(item.submission_id).push(item);
   });
 
   content.innerHTML = `
-    ${mayCreateOrEdit ? `
+    ${mayCreate ? `
       <div class="panel">
         <h2>Neue Wochenabgabe erstellen</h2>
-        <p class="subtle">Wähle ein Item, die Anzahl pro Mitglied, eine Frist und die Mitglieder.</p>
+
         <form id="weeklySubmissionForm">
           <div class="grid-two">
-            <label class="field">Item<input id="weeklyItemName" type="text" placeholder="z. B. Metall" required maxlength="120"></label>
-            <label class="field">Anzahl pro Mitglied<input id="weeklyQuantity" type="number" min="1" step="1" required></label>
+            <label class="field">
+              Item
+              <input id="weeklyItemName" maxlength="120" required>
+            </label>
+
+            <label class="field">
+              Anzahl pro Mitglied
+              <input id="weeklyQuantity" type="number" min="1" step="1" required>
+            </label>
           </div>
-          <label class="field">Abgabefrist<input id="weeklyDueDate" type="date" required></label>
+
+          <label class="field">
+            Abgabefrist
+            <input id="weeklyDueDate" type="date" required>
+          </label>
+
           <div class="field">
             <strong>Mitglieder auswählen</strong>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0;">
-              <button type="button" class="outline-button small" id="weeklySelectAll">Alle auswählen</button>
-              <button type="button" class="outline-button small" id="weeklySelectNone">Auswahl aufheben</button>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
+              <button type="button" class="outline-button small" id="weeklySelectAll">
+                Alle auswählen
+              </button>
+              <button type="button" class="outline-button small" id="weeklySelectNone">
+                Auswahl aufheben
+              </button>
             </div>
-            <div class="panel" style="max-height:240px; overflow-y:auto; padding:12px;">
+
+            <div class="panel" style="max-height:240px;overflow-y:auto;padding:12px;">
               ${members.map(member => `
-                <label class="checkline" style="display:flex; gap:10px; padding:6px 0;">
+                <label class="checkline">
                   <input type="checkbox" class="weekly-member-check" value="${member.id}">
-                  <span>${esc(member.username || member.display_name || "Mitglied")} · ${esc(getRankName(member.rank))}</span>
-                </label>`).join("")}
+                  ${esc(memberLabel(member))} · ${esc(rankLabel(member.rank))}
+                </label>
+              `).join("")}
             </div>
           </div>
+
           <button class="gold-button" type="submit">Wochenabgabe erstellen</button>
         </form>
-      </div>` : ""}
+      </div>
+    ` : ""}
+
     <div class="panel">
       <div class="toolbar" style="justify-content:space-between;">
         <div>
           <h2>Wochenabgaben & Verlauf</h2>
-          <p class="subtle">Grün bedeutet abgegeben, Rot bedeutet noch nicht abgegeben.</p>
+          <p class="subtle">Grün bedeutet abgegeben, Rot bedeutet noch offen.</p>
         </div>
-        ${mayClear ? `<button type="button" class="outline-button danger" id="clearWeeklyHistory">Gesamten Verlauf löschen</button>` : ""}
+        ${mayClear
+          ? '<button class="outline-button danger" id="clearWeeklyHistory">Gesamten Verlauf löschen</button>'
+          : ""}
       </div>
-      <div id="weeklyHistory" style="max-height:620px; overflow-y:auto; padding-right:6px;">
-        ${submissions.length ? submissions.map(submission => {
-          const assigned = assignmentsBySubmission.get(submission.id) || [];
-          const submittedCount = assigned.filter(item => item.submitted).length;
-          const openCount = assigned.length - submittedCount;
 
-          return `
-            <div class="panel" style="margin-bottom:14px;">
-              <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:flex-start;">
-                <div>
-                  <h3 style="margin-top:0;">${esc(submission.item_name)}</h3>
-                  <div class="subtle">${submission.quantity} Stück pro Mitglied · Frist: ${formatDate(submission.due_date)}</div>
-                  <div class="subtle">Erstellt: ${new Date(submission.created_at).toLocaleString("de-DE")}</div>
-                </div>
-                <div style="text-align:right;">
-                  <strong>${submittedCount} / ${assigned.length} abgegeben</strong>
-                  <div class="subtle">${openCount} noch offen</div>
-                  ${mayCreateOrEdit ? `<button type="button" class="outline-button small weekly-edit" data-id="${submission.id}" data-item="${esc(submission.item_name)}" data-quantity="${submission.quantity}" data-date="${submission.due_date}">Angaben bearbeiten</button>` : ""}
-                  ${mayDelete ? `<button type="button" class="outline-button small danger weekly-delete" data-id="${submission.id}" data-item="${esc(submission.item_name)}">Abgabe löschen</button>` : ""}
-                </div>
-              </div>
-              <div style="margin-top:12px;">
-                ${assigned.length ? assigned.map(assignment => {
-                  const name = profileNames.get(assignment.user_id) || "Unbekanntes Mitglied";
-                  return `
-                    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:9px 10px; margin:6px 0; border-radius:8px; background:${assignment.submitted ? "rgba(39,174,96,0.13)" : "rgba(229,57,53,0.13)"}; border:1px solid ${assignment.submitted ? "rgba(39,174,96,0.5)" : "rgba(229,57,53,0.5)"};">
-                      <div>
-                        <strong>${esc(name)}</strong>
-                        <div style="color:${assignment.submitted ? "#27ae60" : "#e53935"}; font-size:0.9em;">${assignment.submitted ? "Abgegeben" : "Nicht abgegeben"}</div>
-                        ${assignment.submitted_at ? `<div class="subtle">Eingetragen: ${new Date(assignment.submitted_at).toLocaleString("de-DE")}</div>` : ""}
+      <div id="weeklyHistory">
+        ${(submissions || []).length
+          ? submissions.map(item => {
+              const assigned = grouped.get(item.id) || [];
+              const done = assigned.filter(entry => entry.submitted).length;
+
+              return `
+                <div class="panel" style="margin-bottom:14px;">
+                  <div class="toolbar" style="justify-content:space-between;">
+                    <div>
+                      <h3>${esc(item.item_name)}</h3>
+                      <div class="subtle">
+                        ${item.quantity} Stück pro Mitglied · Frist: ${formatDate(item.due_date)}
                       </div>
-                      ${mayChangeStatus ? `<button type="button" class="${assignment.submitted ? "outline-button" : "gold-button"} small weekly-status" data-id="${assignment.id}" data-submitted="${assignment.submitted}">${assignment.submitted ? "Zurück auf offen" : "Als abgegeben markieren"}</button>` : ""}
-                    </div>`;
-                }).join("") : '<div class="subtle">Keine Mitglieder zugeordnet.</div>'}
-              </div>
-            </div>`;
-        }).join("") : '<div class="subtle">Es wurden noch keine Wochenabgaben erstellt.</div>'}
+                      <div class="subtle">${formatDateTime(item.created_at)}</div>
+                    </div>
+
+                    <div>
+                      <strong>${done} / ${assigned.length} abgegeben</strong>
+                      <div class="subtle">${assigned.length - done} noch offen</div>
+                      ${mayCreate
+                        ? `<button class="outline-button small weekly-edit"
+                            data-id="${item.id}"
+                            data-item="${esc(item.item_name)}"
+                            data-quantity="${item.quantity}"
+                            data-date="${item.due_date}">
+                            Angaben bearbeiten
+                          </button>`
+                        : ""}
+                      ${mayDelete
+                        ? `<button class="outline-button small danger weekly-delete"
+                            data-id="${item.id}"
+                            data-item="${esc(item.item_name)}">
+                            Abgabe löschen
+                          </button>`
+                        : ""}
+                    </div>
+                  </div>
+
+                  ${assigned.map(entry => {
+                    const submitted = !!entry.submitted;
+
+                    return `
+                      <div style="padding:9px;margin:6px 0;border-radius:8px;background:${submitted ? "rgba(39,174,96,.13)" : "rgba(229,57,53,.13)"};">
+                        <strong>${esc(names.get(entry.user_id) || "Unbekannt")}</strong>
+                        <div class="subtle">
+                          ${submitted ? "Abgegeben" : "Nicht abgegeben"}
+                        </div>
+                        ${entry.submitted_at
+                          ? `<div class="subtle">${formatDateTime(entry.submitted_at)}</div>`
+                          : ""}
+                        ${mayChangeStatus
+                          ? `<button class="outline-button small weekly-status"
+                              data-id="${entry.id}"
+                              data-submitted="${submitted}">
+                              ${submitted ? "Zurück auf offen" : "Als abgegeben markieren"}
+                            </button>`
+                          : ""}
+                      </div>
+                    `;
+                  }).join("") || '<p class="subtle">Keine Mitglieder zugeordnet.</p>'}
+                </div>
+              `;
+            }).join("")
+          : '<p class="subtle">Es wurden noch keine Wochenabgaben erstellt.</p>'
+        }
       </div>
-    </div>`;
+    </div>
+  `;
 
   $("weeklySelectAll")?.addEventListener("click", () => {
-    content.querySelectorAll(".weekly-member-check").forEach(check => check.checked = true);
+    content.querySelectorAll(".weekly-member-check")
+      .forEach(check => check.checked = true);
   });
 
   $("weeklySelectNone")?.addEventListener("click", () => {
-    content.querySelectorAll(".weekly-member-check").forEach(check => check.checked = false);
+    content.querySelectorAll(".weekly-member-check")
+      .forEach(check => check.checked = false);
   });
 
   $("clearWeeklyHistory")?.addEventListener("click", async () => {
-    if (!confirmAction("Wirklich den gesamten Wochenabgabe-Verlauf einschließlich aller Mitglieder-Zuordnungen löschen?")) return;
+    if (!confirmAction("Den gesamten Wochenabgabe-Verlauf löschen?")) return;
+
     try {
       await rpc("clear_weekly_submission_history");
-      alert("Der Wochenabgabe-Verlauf wurde gelöscht.");
       await renderWeeklySubmission(content);
     } catch (error) {
-      alert(error.message || "Der Verlauf konnte nicht gelöscht werden.");
+      showError(error);
     }
   });
 
   content.querySelectorAll(".weekly-delete").forEach(button => {
     button.onclick = async () => {
-      if (!confirmAction(`Die Wochenabgabe "${button.dataset.item}" wirklich löschen? Zugehörige Mitglieder-Status werden ebenfalls gelöscht.`)) return;
+      if (!confirmAction(`Wochenabgabe "${button.dataset.item}" löschen?`)) return;
+
       try {
-        button.disabled = true;
         await rpc("delete_weekly_submission", {
           p_submission_id: button.dataset.id
         });
+
         await renderWeeklySubmission(content);
       } catch (error) {
-        button.disabled = false;
-        alert(error.message || "Die Wochenabgabe konnte nicht gelöscht werden.");
+        showError(error);
       }
     };
   });
 
-  const createForm = $("weeklySubmissionForm");
-  if (createForm) {
-    createForm.onsubmit = async event => {
-      event.preventDefault();
+  $("weeklySubmissionForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
 
-      const itemName = $("weeklyItemName")?.value.trim();
-      const quantity = Number($("weeklyQuantity")?.value);
-      const dueDate = $("weeklyDueDate")?.value;
-      const memberIds = [...content.querySelectorAll(".weekly-member-check:checked")].map(check => check.value);
+    const itemName = $("weeklyItemName")?.value.trim();
+    const quantity = Number($("weeklyQuantity")?.value);
+    const dueDate = $("weeklyDueDate")?.value;
+    const memberIds = [
+      ...content.querySelectorAll(".weekly-member-check:checked")
+    ].map(check => check.value);
 
-      if (!itemName) return alert("Bitte einen Itemnamen eingeben.");
-      if (!Number.isInteger(quantity) || quantity < 1) return alert("Bitte eine gültige Anzahl eingeben.");
-      if (!dueDate) return alert("Bitte eine Abgabefrist auswählen.");
-      if (!memberIds.length) return alert("Bitte mindestens ein Mitglied auswählen.");
+    if (!itemName) return alert("Bitte einen Itemnamen eingeben.");
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      return alert("Bitte eine gültige Anzahl eingeben.");
+    }
+    if (!dueDate) return alert("Bitte eine Frist auswählen.");
+    if (!memberIds.length) return alert("Bitte Mitglieder auswählen.");
 
-      try {
-        const submitButton = createForm.querySelector('button[type="submit"]');
-        if (submitButton) submitButton.disabled = true;
+    try {
+      await rpc("create_weekly_submission", {
+        p_item_name: itemName,
+        p_quantity: quantity,
+        p_due_date: dueDate,
+        p_member_ids: memberIds
+      });
 
-        await rpc("create_weekly_submission", {
-          p_item_name: itemName,
-          p_quantity: quantity,
-          p_due_date: dueDate,
-          p_member_ids: memberIds
-        });
-
-        alert("Die Wochenabgabe wurde erstellt.");
-        await renderWeeklySubmission(content);
-      } catch (error) {
-        alert(error.message || "Die Wochenabgabe konnte nicht erstellt werden.");
-        const submitButton = createForm.querySelector('button[type="submit"]');
-        if (submitButton) submitButton.disabled = false;
-      }
-    };
-  }
+      await renderWeeklySubmission(content);
+    } catch (error) {
+      showError(error);
+    }
+  });
 
   content.querySelectorAll(".weekly-edit").forEach(button => {
     button.onclick = async () => {
-      const newItem = prompt("Itemname ändern:", button.dataset.item);
-      if (newItem === null || !newItem.trim()) return;
-      const newQuantityText = prompt("Anzahl pro Mitglied ändern:", button.dataset.quantity);
-      if (newQuantityText === null) return;
-      const newQuantity = Number(newQuantityText);
-      if (!Number.isInteger(newQuantity) || newQuantity < 1) {
-        return alert("Die Anzahl muss eine ganze Zahl ab 1 sein.");
+      const item = prompt("Itemname:", button.dataset.item);
+      if (item === null || !item.trim()) return;
+
+      const quantity = Number(prompt("Anzahl pro Mitglied:", button.dataset.quantity));
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        return alert("Ungültige Anzahl.");
       }
-      const newDate = prompt("Neue Abgabefrist (JJJJ-MM-TT):", button.dataset.date);
-      if (newDate === null) return;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) return alert("Bitte das Datum im Format JJJJ-MM-TT eingeben.");
+
+      const date = prompt("Neue Frist (JJJJ-MM-TT):", button.dataset.date);
+      if (date === null || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return alert("Ungültiges Datum.");
+      }
 
       try {
         await rpc("update_weekly_submission", {
           p_submission_id: button.dataset.id,
-          p_item_name: newItem.trim(),
-          p_quantity: newQuantity,
-          p_due_date: newDate
+          p_item_name: item.trim(),
+          p_quantity: quantity,
+          p_due_date: date
         });
+
         await renderWeeklySubmission(content);
       } catch (error) {
-        alert(error.message || "Die Wochenabgabe konnte nicht bearbeitet werden.");
+        showError(error);
       }
     };
   });
 
   content.querySelectorAll(".weekly-status").forEach(button => {
     button.onclick = async () => {
-      const nextStatus = button.dataset.submitted !== "true";
       try {
-        button.disabled = true;
         await rpc("set_weekly_submission_status", {
           p_assignment_id: button.dataset.id,
-          p_submitted: nextStatus
+          p_submitted: button.dataset.submitted !== "true"
         });
+
         await renderWeeklySubmission(content);
       } catch (error) {
-        button.disabled = false;
-        alert(error.message || "Der Status konnte nicht geändert werden.");
+        showError(error);
       }
     };
   });
 }
 
-/* LAGER */
-async function renderStorage(content, key) {
-  const prefix = key;
-  const viewPermission = prefix + ".view";
-  const itemsPermission = prefix + ".items";
-  const movePermission = prefix + ".move";
-  const removePermission = prefix + ".items.remove";
-  const deleteLogPermission = prefix + ".logs.delete";
-  const clearLogPermission = prefix + ".logs.clear";
+/* =========================================================
+   LAGER
+   ========================================================= */
 
-  if (!can(viewPermission) && !can(itemsPermission) &&
-      !can(movePermission) && !can(removePermission) &&
-      !can(deleteLogPermission) && !can(clearLogPermission)) return noAccess(content);
+async function renderStorage(content, prefix) {
+  const permissions = [
+    prefix + ".view",
+    prefix + ".items",
+    prefix + ".move",
+    prefix + ".items.remove",
+    prefix + ".logs.delete",
+    prefix + ".logs.clear"
+  ];
 
-  const { data: items, error } = await db.from("inventory_items")
-    .select("id,name,quantity")
-    .eq("storage", prefix)
-    .eq("active", true)
-    .order("name");
-  if (error) throw error;
-
-  const { data: logs, error: logError } = await db.from("inventory_logs")
-    .select("id,action,item_name,quantity,note,created_at,actor_name")
-    .eq("storage", prefix)
-    .order("created_at", { ascending: false })
-    .limit(200);
-  if (logError) throw logError;
+  if (!permissions.some(can)) return noAccess(content);
 
   const storageNames = {
     main_storage: "Hauptlager",
@@ -952,374 +1144,967 @@ async function renderStorage(content, key) {
     weapon_storage: "Waffenlager"
   };
 
+  const { data: items, error } = await db.from("inventory_items")
+    .select("id,name,quantity")
+    .eq("storage", prefix)
+    .eq("active", true)
+    .order("name");
+
+  if (error) throw error;
+
+  const { data: logs, error: logError } = await db.from("inventory_logs")
+    .select("id,action,item_name,quantity,note,created_at,actor_name")
+    .eq("storage", prefix)
+    .order("created_at", { ascending: false })
+    .limit(200);
+
+  if (logError) throw logError;
+
+  const mayAdd = can(prefix + ".items");
+  const mayMove = can(prefix + ".move");
+  const mayRemove = can(prefix + ".items.remove");
+  const mayDeleteLog = can(prefix + ".logs.delete");
+  const mayClear = can(prefix + ".logs.clear");
+
   content.innerHTML = `
     <div class="panel">
-      <h2>Bestand & Buchungen</h2>
-      ${can(itemsPermission) ? `
+      <h2>Bestand & Buchungen – ${storageNames[prefix]}</h2>
+
+      ${mayAdd ? `
         <form id="newItem" class="inline-form">
           <input id="itemName" placeholder="Neues Item anlegen" required>
           <button class="gold-button small">Item hinzufügen</button>
-        </form>` : ""}
-      ${can(movePermission) ? `
+        </form>
+      ` : ""}
+
+      ${mayMove ? `
         <form id="moveItem" class="toolbar">
-          <label class="field">Item suchen
-            <input id="moveItemSearch" type="text" placeholder="Itemnamen eingeben ..." autocomplete="off" required>
+          <label class="field">
+            Item suchen
+            <input id="moveItemSearch" placeholder="Itemnamen eingeben…" autocomplete="off" required>
             <input id="moveSelect" type="hidden">
-            <div id="moveSuggestions" class="panel" style="display:none; margin-top:6px; padding:8px; max-height:180px; overflow-y:auto;"></div>
+            <div id="moveSuggestions" class="panel" style="display:none;"></div>
             <div id="selectedItemInfo" class="subtle"></div>
           </label>
-          <label class="field">Anzahl<input id="moveQty" type="number" min="1" step="1" required></label>
-          <label class="field">Aktion<select id="moveAction"><option value="in">Einlagern</option><option value="out">Auslagern</option></select></label>
-          <label class="field">Bemerkung<input id="moveNote" placeholder="Bemerkung"></label>
+
+          <label class="field">
+            Anzahl
+            <input id="moveQty" type="number" min="1" step="1" required>
+          </label>
+
+          <label class="field">
+            Aktion
+            <select id="moveAction">
+              <option value="in">Einlagern</option>
+              <option value="out">Auslagern</option>
+            </select>
+          </label>
+
+          <label class="field">
+            Bemerkung
+            <input id="moveNote" placeholder="Bemerkung">
+          </label>
+
           <button class="gold-button">Buchen</button>
-        </form>` : ""}
-      <div class="toolbar" style="justify-content:space-between;"><h3>Gesamtbestand</h3></div>
-      <div class="table-wrap scroll-box">
+        </form>
+      ` : ""}
+
+      <h3>Gesamtbestand</h3>
+
+      <div class="table-wrap">
         <table>
-          <thead><tr><th>Item</th><th>Anzahl</th>${can(removePermission) ? "<th>Aktion</th>" : ""}</tr></thead>
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Anzahl</th>
+              ${mayRemove ? "<th>Aktion</th>" : ""}
+            </tr>
+          </thead>
           <tbody>
             ${items.map(item => `
               <tr>
                 <td>${esc(item.name)}</td>
                 <td>${item.quantity}</td>
-                ${can(removePermission) ? `<td><button class="outline-button small danger remove-storage-item" data-id="${item.id}" data-name="${esc(item.name)}">Entfernen</button></td>` : ""}
-              </tr>`).join("") || `<tr><td colspan="${can(removePermission) ? 3 : 2}">Noch keine Items vorhanden.</td></tr>`}
+                ${mayRemove
+                  ? `<td><button class="outline-button small danger remove-storage-item"
+                      data-id="${item.id}" data-name="${esc(item.name)}">Entfernen</button></td>`
+                  : ""}
+              </tr>
+            `).join("") ||
+              `<tr><td colspan="${mayRemove ? 3 : 2}">Noch keine Items vorhanden.</td></tr>`
+            }
           </tbody>
         </table>
       </div>
     </div>
 
     <div class="panel">
-      <div class="toolbar" style="justify-content:space-between; align-items:center;">
+      <div class="toolbar" style="justify-content:space-between;">
         <div>
-          <h2>Lagerprotokolle – ${storageNames[prefix] || prefix}</h2>
+          <h2>Lagerprotokolle</h2>
           <p class="subtle">Die letzten 200 Einträge werden angezeigt.</p>
         </div>
-        ${can(clearLogPermission) ? `<button type="button" class="outline-button danger" id="clearStorageLogs">Verlauf löschen</button>` : ""}
+        ${mayClear
+          ? '<button class="outline-button danger" id="clearStorageLogs">Verlauf löschen</button>'
+          : ""}
       </div>
-      ${can(clearLogPermission) ? `
-        <label class="checkline" style="margin:10px 0;">
+
+      ${mayClear ? `
+        <label class="checkline">
           <input type="checkbox" id="resetStorageStock">
           Bestand aller aktiven Items beim Löschen ebenfalls auf 0 setzen
-        </label>` : ""}
-      <div class="panel scroll-box">
-        ${logs.map(log => {
-          const isDelete = log.action === "delete" || log.action === "remove";
-          const actionLabel = log.action === "in" ? "Eingelagert" :
-            log.action === "out" ? "Ausgelagert" : "Gelöscht";
-          return `
-            <div class="log-entry">
-              <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-                <strong>${esc(log.actor_name || "Mitglied")}</strong>
-                ${can(deleteLogPermission) ? `
-                  <button type="button" class="outline-button small danger delete-storage-log"
+        </label>
+      ` : ""}
+
+      <div class="panel">
+        ${logs.map(log => `
+          <div class="log-entry">
+            <div class="toolbar" style="justify-content:space-between;">
+              <strong>${esc(log.actor_name || "Mitglied")}</strong>
+              ${mayDeleteLog
+                ? `<button class="outline-button small danger delete-storage-log"
                     data-id="${log.id}" data-item="${esc(log.item_name)}"
-                    data-action="${log.action}" data-quantity="${log.quantity}">
+                    data-action="${log.action}">
                     Eintrag löschen
-                  </button>` : ""}
-              </div>
-              <div>${actionLabel}: ${esc(log.item_name)}${isDelete ? "" : ` × ${log.quantity}`}</div>
-              ${isDelete
-                ? `<div style="color:#e53935; font-weight:bold;">Item wurde aus dem Lager entfernt</div>`
-                : `<div class="subtle">Bemerkung: ${esc(log.note || "–")}</div>`}
-              <div class="subtle">${new Date(log.created_at).toLocaleString("de-DE")}</div>
-            </div><hr>`;
-        }).join("") || '<div class="subtle">Noch keine Protokolle.</div>'}
+                  </button>`
+                : ""}
+            </div>
+            <div>
+              ${log.action === "in" ? "Eingelagert" :
+                log.action === "out" ? "Ausgelagert" : "Gelöscht"}:
+              ${esc(log.item_name)}
+              ${log.action === "in" || log.action === "out" ? ` × ${log.quantity}` : ""}
+            </div>
+            <div class="subtle">${esc(log.note || "–")}</div>
+            <div class="subtle">${formatDateTime(log.created_at)}</div>
+          </div>
+          <hr>
+        `).join("") || '<p class="subtle">Noch keine Protokolle.</p>'}
       </div>
-    </div>`;
+    </div>
+  `;
 
-  const newItemForm = $("newItem");
-  if (newItemForm) {
-    newItemForm.onsubmit = async event => {
-      event.preventDefault();
-      const itemNameField = $("itemName");
-      if (!itemNameField) return;
-      try {
-        await rpc("add_inventory_item", {
-          storage_name: prefix,
-          item_name: itemNameField.value.trim()
-        });
-        await renderStorage(content, key);
-      } catch (error) { alert(error.message); }
-    };
-  }
+  $("newItem")?.addEventListener("submit", async event => {
+    event.preventDefault();
 
-  const searchField = $("moveItemSearch");
-  const selectedField = $("moveSelect");
+    try {
+      await rpc("add_inventory_item", {
+        storage_name: prefix,
+        item_name: $("itemName").value.trim()
+      });
+
+      await renderStorage(content, prefix);
+    } catch (error) {
+      showError(error);
+    }
+  });
+
+  const search = $("moveItemSearch");
+  const selected = $("moveSelect");
   const suggestions = $("moveSuggestions");
-  const selectedInfo = $("selectedItemInfo");
 
-  if (searchField && selectedField && suggestions) {
-    function showSuggestions() {
-      const search = searchField.value.trim().toLowerCase();
-      selectedField.value = "";
-      if (selectedInfo) selectedInfo.textContent = "";
-      const matches = items.filter(item => item.name.toLowerCase().includes(search));
+  if (search && selected && suggestions) {
+    const updateSuggestions = () => {
+      selected.value = "";
 
-      if (!search || matches.length === 0) {
+      const term = search.value.trim().toLowerCase();
+      const matches = items.filter(item =>
+        item.name.toLowerCase().includes(term)
+      );
+
+      if (!term || !matches.length) {
         suggestions.style.display = "none";
         suggestions.innerHTML = "";
         return;
       }
 
       suggestions.innerHTML = matches.map(item => `
-        <button type="button" class="outline-button" data-id="${item.id}"
-          data-name="${esc(item.name)}" data-quantity="${item.quantity}"
-          style="display:block; width:100%; text-align:left; margin-bottom:5px;">
-          ${esc(item.name)} <span class="subtle">– Bestand: ${item.quantity}</span>
-        </button>`).join("");
+        <button type="button" class="outline-button"
+          data-id="${item.id}" data-name="${esc(item.name)}"
+          data-quantity="${item.quantity}"
+          style="display:block;width:100%;margin-bottom:5px;">
+          ${esc(item.name)} – Bestand: ${item.quantity}
+        </button>
+      `).join("");
 
       suggestions.style.display = "block";
+
       suggestions.querySelectorAll("button").forEach(button => {
         button.onclick = () => {
-          selectedField.value = button.dataset.id;
-          searchField.value = button.dataset.name;
+          selected.value = button.dataset.id;
+          search.value = button.dataset.name;
           suggestions.style.display = "none";
-          if (selectedInfo) {
-            selectedInfo.textContent = "Ausgewählt: " + button.dataset.name + " · Bestand: " + button.dataset.quantity;
-          }
+          $("selectedItemInfo").textContent =
+            `Ausgewählt: ${button.dataset.name} · Bestand: ${button.dataset.quantity}`;
         };
       });
-    }
-    searchField.oninput = showSuggestions;
-    searchField.onfocus = showSuggestions;
-  }
-
-  const moveItemForm = $("moveItem");
-  if (moveItemForm) {
-    moveItemForm.onsubmit = async event => {
-      event.preventDefault();
-      const itemId = $("moveSelect");
-      const quantity = $("moveQty");
-      const action = $("moveAction");
-      const note = $("moveNote");
-
-      if (!itemId || !itemId.value) {
-        return alert("Bitte zuerst ein vorhandenes Item aus den Vorschlägen auswählen.");
-      }
-      if (!quantity || !action || !note) return alert("Ein Lager-Eingabefeld fehlt.");
-
-      const amount = Number(quantity.value);
-      if (!Number.isInteger(amount) || amount < 1) return alert("Bitte eine gültige Anzahl eingeben.");
-
-      try {
-        await rpc("move_inventory_item", {
-          item_id: itemId.value,
-          move_action: action.value,
-          move_quantity: amount,
-          move_note: note.value
-        });
-        await renderStorage(content, key);
-      } catch (error) { alert(error.message); }
     };
+
+    search.oninput = updateSuggestions;
+    search.onfocus = updateSuggestions;
   }
+
+  $("moveItem")?.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (!selected?.value) {
+      return alert("Bitte ein vorhandenes Item auswählen.");
+    }
+
+    const quantity = Number($("moveQty").value);
+
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      return alert("Bitte eine gültige Anzahl eingeben.");
+    }
+
+    try {
+      await rpc("move_inventory_item", {
+        item_id: selected.value,
+        move_action: $("moveAction").value,
+        move_quantity: quantity,
+        move_note: $("moveNote").value
+      });
+
+      await renderStorage(content, prefix);
+    } catch (error) {
+      showError(error);
+    }
+  });
 
   content.querySelectorAll(".remove-storage-item").forEach(button => {
     button.onclick = async () => {
-      const itemName = button.dataset.name || "dieses Item";
-      if (!confirmAction(`"${itemName}" wirklich aus dem Lager entfernen?\n\nDer Artikel wird deaktiviert. Die bisherigen Lagerprotokolle bleiben erhalten.`)) return;
+      if (!confirmAction(
+        `"${button.dataset.name}" wirklich aus dem Lager entfernen?`
+      )) return;
+
       try {
-        button.disabled = true;
-        await rpc("remove_inventory_item", { target_item: button.dataset.id });
-        await renderStorage(content, key);
+        await rpc("remove_inventory_item", {
+          target_item: button.dataset.id
+        });
+
+        await renderStorage(content, prefix);
       } catch (error) {
-        button.disabled = false;
-        alert(error.message);
+        showError(error);
       }
     };
   });
 
   content.querySelectorAll(".delete-storage-log").forEach(button => {
     button.onclick = async () => {
-      const action = button.dataset.action;
-      let warning = `Protokolleintrag für "${button.dataset.item}" löschen?`;
-      if (action === "in" || action === "out") {
-        warning += "\n\nDie zugehörige Lagerbuchung wird dabei rückgängig gemacht.";
-      } else {
-        warning += "\n\nDer entfernte Artikel wird dadurch nicht wieder aktiviert.";
-      }
-      if (!confirmAction(warning)) return;
+      if (!confirmAction(
+        `Protokolleintrag für "${button.dataset.item}" löschen?`
+      )) return;
 
       try {
-        button.disabled = true;
         await rpc("delete_inventory_log", {
           p_log_id: button.dataset.id
         });
-        await renderStorage(content, key);
+
+        await renderStorage(content, prefix);
       } catch (error) {
-        button.disabled = false;
-        alert(error.message || "Der Protokolleintrag konnte nicht gelöscht werden.");
+        showError(error);
       }
     };
   });
 
-  const clearLogsButton = $("clearStorageLogs");
-  if (clearLogsButton) {
-    clearLogsButton.onclick = async () => {
-      const resetStock = $("resetStorageStock")?.checked || false;
-      const warning = resetStock
-        ? `Den gesamten Verlauf von ${storageNames[prefix]} löschen und alle aktiven Bestände auf 0 setzen?`
-        : `Den gesamten Verlauf von ${storageNames[prefix]} löschen?\n\nDie aktuellen Lagerbestände bleiben unverändert.`;
-      if (!confirmAction(warning)) return;
+  $("clearStorageLogs")?.addEventListener("click", async () => {
+    const resetStock = $("resetStorageStock")?.checked || false;
 
-      try {
-        clearLogsButton.disabled = true;
-        await rpc("clear_inventory_history", {
-          p_storage: prefix,
-          p_reset_stock: resetStock
-        });
-        alert("Der Lagerverlauf wurde gelöscht.");
-        await renderStorage(content, key);
-      } catch (error) {
-        clearLogsButton.disabled = false;
-        alert(error.message || "Der Lagerverlauf konnte nicht gelöscht werden.");
-      }
-    };
-  }
-}/* ADMIN UND RECHTE */
+    if (!confirmAction(
+      resetStock
+        ? `Gesamten Verlauf von ${storageNames[prefix]} löschen und alle aktiven Bestände auf 0 setzen?`
+        : `Gesamten Verlauf von ${storageNames[prefix]} löschen? Bestände bleiben unverändert.`
+    )) return;
+
+    try {
+      await rpc("clear_inventory_history", {
+        p_storage: prefix,
+        p_reset_stock: resetStock
+      });
+
+      await renderStorage(content, prefix);
+    } catch (error) {
+      showError(error);
+    }
+  });
+}
+
+/* =========================================================
+   ADMIN – MITGLIEDER, RÄNGE, RECHTE UND AUFGABEN
+   ========================================================= */
+
 async function renderAdmin(content) {
-  if (!(profile.role === "founder_admin" || profile.role === "admin" || can("permissions.grant"))) {
+  if (!isAdmin() && !can("permissions.grant")) {
     return noAccess(content);
   }
 
   const { data: members, error } = await db.from("profiles")
-    .select("id,username,display_name,rank,role,active")
+    .select("id,username,display_name,rank,role,active,created_at")
     .eq("active", true)
     .order("username");
+
   if (error) throw error;
 
-  const mayGrant = profile.role === "founder_admin" ||
-    profile.role === "admin" || can("permissions.grant");
+  const mayGrant = isAdmin() || can("permissions.grant");
+  const mayManageMembers = isAdmin() || can("members.manage") || can("members.rank.edit");
+  const mayManageTasks = isAdmin() || can("members.tasks.edit");
 
   content.innerHTML = `
     <div class="panel">
-      <h2>Mitgliederrechte</h2>
-      <label class="field">Mitglied auswählen
-        <select id="permMember">
-          ${members.map(member => `
-            <option value="${member.id}">
-              ${esc(member.username || member.display_name || "Mitglied")}
-              – ${esc(getRankName(member.rank))}
-            </option>`).join("")}
-        </select>
-      </label>
-      <div id="permissionChecks" class="permission-list"></div>
-      <button id="savePermissions" class="gold-button" ${mayGrant ? "" : "disabled"}>Berechtigungen speichern</button>
+      <h2>Mitgliederverwaltung</h2>
+      <p class="subtle">
+        Hier werden Mitgliedsnamen und Ränge verwaltet.
+        Ein Rangwechsel setzt individuelle Berechtigungsüberschreibungen zurück.
+      </p>
+
+      ${mayManageMembers ? `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Mitglied</th><th>Rang</th><th>Neuer Rang</th><th>Aktion</th></tr>
+            </thead>
+            <tbody>
+              ${members.map(member => `
+                <tr>
+                  <td>${esc(memberLabel(member))}</td>
+                  <td>${esc(rankLabel(member.rank))}</td>
+                  <td>
+                    <select class="member-rank-select" data-id="${member.id}">
+                      <option value="">Kein Rang</option>
+                      ${Object.entries(RANK_NAMES).map(([rank, name]) => `
+                        <option value="${rank}" ${Number(member.rank) === Number(rank) ? "selected" : ""}>
+                          ${rank} – ${esc(name)}
+                        </option>
+                      `).join("")}
+                    </select>
+                  </td>
+                  <td>
+                    <button class="gold-button small save-member-rank"
+                      data-id="${member.id}"
+                      data-name="${esc(member.display_name || memberLabel(member))}">
+                      Rang speichern
+                    </button>
+                    ${can("members.remove") && member.role !== "founder_admin"
+                      ? `<button class="outline-button small danger remove-member"
+                          data-id="${member.id}" data-name="${esc(memberLabel(member))}">
+                          Entfernen
+                        </button>`
+                      : ""}
+                  </td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      ` : '<p class="subtle">Keine Berechtigung zur Mitgliederverwaltung.</p>'}
     </div>
-    <div class="panel">
-      <h2>Registrierung</h2>
-      <p class="subtle">Aktueller Status: ${registrationOpen ? "offen" : "gesperrt"}</p>
-      ${can("registration.manage") ? `<button id="toggleRegistration" class="gold-button">${registrationOpen ? "Registrierung sperren" : "Registrierung öffnen"}</button>` : "Keine Berechtigung zum Ändern."}
-    </div>
-    <div class="panel">
-      <h2>Admin-Regeln</h2>
-      <p class="subtle">Der Gründer-Admin ist geschützt. Der zweite Admin kann vom Gründer entfernt werden. Maximal zwei Admin-Konten.</p>
-      ${profile.role === "founder_admin" ? `
-        <label class="field">Zweiten Admin ernennen
-          <select id="secondAdmin">
-            ${members.filter(member => member.id !== profile.id).map(member => `
-              <option value="${member.id}">${esc(member.username || member.display_name || "Mitglied")} – ${esc(getRankName(member.rank))}</option>
+
+    ${mayGrant ? `
+      <div class="panel">
+        <h2>Standardberechtigungen der Ränge</h2>
+        <p class="subtle">
+          Diese Rechte gelten automatisch für alle Mitglieder des jeweiligen Ranges.
+          Individuelle Überschreibungen bleiben davon getrennt.
+        </p>
+
+        <label class="field">
+          Rang auswählen
+          <select id="rankPermissionSelect">
+            ${Object.entries(RANK_NAMES).map(([rank, name]) => `
+              <option value="${rank}">${rank} – ${esc(name)}</option>
             `).join("")}
           </select>
         </label>
-        <button id="appointAdmin" class="gold-button">Als zweiten Admin ernennen</button>` : ""}
-    </div>`;
 
-  const select = $("permMember");
+        <div id="rankPermissionChecks" class="permission-list">
+          Wird geladen…
+        </div>
 
-  async function loadChecks() {
-    if (!select) return;
-    const target = select.value;
-    const { data, error } = await db.from("member_permissions")
-      .select("permission")
-      .eq("user_id", target);
-    if (error) throw error;
+        <button class="gold-button" id="saveRankPermissions">
+          Rangberechtigungen speichern
+        </button>
+      </div>
 
-    const current = new Set((data || []).map(item => item.permission));
-    const checks = $("permissionChecks");
-    if (!checks) return;
+      <div class="panel">
+        <h2>Individuelle Mitgliederrechte</h2>
+        <p class="subtle">
+          Individuelle Rechte überschreiben die Standardrechte des Ranges.
+          Erlauben, verweigern oder auf Rangstandard zurücksetzen.
+        </p>
 
-    checks.innerHTML = PERMISSIONS.map(([key, label]) => `
-      <label class="checkline">
-        <input type="checkbox" value="${key}" ${current.has(key) ? "checked" : ""}>
-        ${esc(label)}
-      </label>`).join("");
-  }
+        <label class="field">
+          Mitglied auswählen
+          <select id="overrideMemberSelect">
+            ${members.map(member => `
+              <option value="${member.id}">
+                ${esc(memberLabel(member))} – ${esc(rankLabel(member.rank))}
+              </option>
+            `).join("")}
+          </select>
+        </label>
 
-  if (select) {
-    select.onchange = loadChecks;
-    await loadChecks();
-  }
+        <div id="memberOverrideChecks" class="permission-list">
+          Wird geladen…
+        </div>
+      </div>
+    ` : ""}
 
-  const saveButton = $("savePermissions");
-  if (mayGrant && saveButton) {
-    saveButton.onclick = async () => {
-      const checks = $("permissionChecks");
-      const permissions = checks
-        ? [...checks.querySelectorAll("input:checked")].map(input => input.value)
-        : [];
+    ${mayManageTasks ? `
+      <div class="panel">
+        <h2>Aufgabenverwaltung</h2>
+        <p class="subtle">
+          Aufgaben werden zentral erstellt und anschließend Mitgliedern zugewiesen.
+        </p>
+
+        <form id="taskCreateForm">
+          <label class="field">
+            Aufgabenname
+            <input id="newTaskTitle" maxlength="200" required>
+          </label>
+
+          <label class="field">
+            Beschreibung
+            <input id="newTaskDescription" maxlength="1000">
+          </label>
+
+          <button class="gold-button" type="submit">Aufgabe erstellen</button>
+        </form>
+
+        <div id="taskCatalog" style="margin-top:16px;">Wird geladen…</div>
+      </div>
+
+      <div class="panel">
+        <h2>Aufgaben zuweisen</h2>
+
+        <form id="assignTaskForm">
+          <label class="field">
+            Aufgabe
+            <select id="assignTaskSelect"></select>
+          </label>
+
+          <label class="field">
+            Mitglied
+            <select id="assignMemberSelect">
+              ${members.map(member => `
+                <option value="${member.id}">
+                  ${esc(memberLabel(member))} – ${esc(rankLabel(member.rank))}
+                </option>
+              `).join("")}
+            </select>
+          </label>
+
+          <button class="gold-button" type="submit">Aufgabe zuweisen</button>
+        </form>
+
+        <div id="assignedTasks" style="margin-top:16px;"></div>
+      </div>
+    ` : ""}
+
+    <div class="panel">
+      <h2>Registrierung</h2>
+      <p class="subtle">
+        Aktueller Status: ${registrationOpen ? "offen" : "gesperrt"}
+      </p>
+
+      ${can("registration.manage")
+        ? `<button id="toggleRegistration" class="gold-button">
+            ${registrationOpen ? "Registrierung sperren" : "Registrierung öffnen"}
+          </button>`
+        : '<p class="subtle">Keine Berechtigung zum Ändern.</p>'
+      }
+    </div>
+
+    ${profile.role === "founder_admin" ? `
+      <div class="panel">
+        <h2>Admin-Verwaltung</h2>
+        <p class="subtle">
+          Der Gründer-Admin ist geschützt. Maximal zwei Admin-Konten.
+        </p>
+
+        <label class="field">
+          Zweiten Admin ernennen
+          <select id="secondAdmin">
+            ${members.filter(member => member.id !== profile.id).map(member => `
+              <option value="${member.id}">
+                ${esc(memberLabel(member))} – ${esc(rankLabel(member.rank))}
+              </option>
+            `).join("")}
+          </select>
+        </label>
+
+        <button class="gold-button" id="appointAdmin">
+          Als zweiten Admin ernennen
+        </button>
+      </div>
+    ` : ""}
+  `;
+
+  /* Rang speichern */
+  content.querySelectorAll(".save-member-rank").forEach(button => {
+    button.onclick = async () => {
+      const select = content.querySelector(
+        `.member-rank-select[data-id="${button.dataset.id}"]`
+      );
+
+      if (!select) return;
+
+      const rank = select.value === "" ? null : Number(select.value);
+
+      if (rank !== null && (!Number.isInteger(rank) || rank < 1 || rank > 12)) {
+        return alert("Ungültiger Rang.");
+      }
+
+      if (!confirmAction(
+        rank === null
+          ? "Mitglied wirklich auf keinen Rang setzen?"
+          : `Rang wirklich auf ${rank} – ${getRankName(rank)} ändern? Individuelle Rechte werden zurückgesetzt.`
+      )) return;
+
       try {
-        await rpc("set_member_permissions", {
-          target_user: select.value,
-          new_permissions: permissions
+        await rpc("admin_update_member", {
+          target_user: button.dataset.id,
+          new_display_name: button.dataset.name,
+          new_rank: rank
         });
-        msg("Berechtigungen gespeichert.");
-      } catch (error) { alert(error.message); }
-    };
-  }
 
-  const toggleButton = $("toggleRegistration");
-  if (toggleButton) {
-    toggleButton.onclick = async () => {
-      try {
-        registrationOpen = await rpc("set_registration_open", {
-          new_open: !registrationOpen
-        });
         await renderAdmin(content);
-      } catch (error) { alert(error.message); }
+      } catch (error) {
+        showError(error);
+      }
     };
+  });
+
+  /* Mitglied entfernen */
+  content.querySelectorAll(".remove-member").forEach(button => {
+    button.onclick = async () => {
+      if (!confirmAction(
+        `Mitglied "${button.dataset.name}" wirklich entfernen?`
+      )) return;
+
+      try {
+        await rpc("remove_member", {
+          target_user: button.dataset.id
+        });
+
+        await renderAdmin(content);
+      } catch (error) {
+        showError(error);
+      }
+    };
+  });
+
+  /* Rangrechte laden und speichern */
+  const rankSelect = $("rankPermissionSelect");
+
+  async function loadRankPermissions() {
+    if (!rankSelect) return;
+
+    const rank = Number(rankSelect.value);
+    const permissions = await rpc("get_rank_permissions", {
+      p_rank: rank
+    });
+
+    const current = new Set(normalizePermissionResult(permissions));
+    const container = $("rankPermissionChecks");
+
+    const categories = [...new Set(PERMISSIONS.map(item => item[2]))];
+
+    container.innerHTML = categories.map(category => `
+      <div class="permission-category">
+        <h3>${esc(category)}</h3>
+        ${PERMISSIONS.filter(item => item[2] === category).map(([key, label]) => `
+          <label class="checkline">
+            <input type="checkbox" value="${key}" ${current.has(key) ? "checked" : ""}>
+            ${esc(label)}
+          </label>
+        `).join("")}
+      </div>
+    `).join("");
   }
 
-  const appointButton = $("appointAdmin");
-  if (appointButton) {
-    appointButton.onclick = async () => {
-      const secondAdmin = $("secondAdmin");
-      if (!secondAdmin) return alert("Bitte zuerst ein Mitglied auswählen.");
-      try {
-        await rpc("appoint_second_admin", { target_user: secondAdmin.value });
-        alert("Zweiter Admin ernannt.");
-        await boot();
-      } catch (error) { alert(error.message); }
+  if (rankSelect) {
+    rankSelect.onchange = () => {
+      loadRankPermissions().catch(showError);
     };
+
+    await loadRankPermissions();
   }
+
+  $("saveRankPermissions")?.addEventListener("click", async () => {
+    const rank = Number(rankSelect.value);
+    const permissions = [
+      ...$("rankPermissionChecks").querySelectorAll("input:checked")
+    ].map(input => input.value);
+
+    if (!permissions.includes("members.view")) {
+      return alert("Mitglieder ansehen muss für jeden Rang aktiviert bleiben.");
+    }
+
+    if (!confirmAction(
+      `Standardberechtigungen für Rang ${rank} – ${getRankName(rank)} speichern?`
+    )) return;
+
+    try {
+      await rpc("set_rank_permissions", {
+        p_rank: rank,
+        p_permissions: permissions
+      });
+
+      alert("Rangberechtigungen gespeichert.");
+      await loadRankPermissions();
+    } catch (error) {
+      showError(error);
+    }
+  });
+
+  /* Individuelle Rechte laden */
+  const overrideSelect = $("overrideMemberSelect");
+
+  async function loadMemberOverrides() {
+    if (!overrideSelect) return;
+
+    const target = overrideSelect.value;
+
+    const overrides = await rpc("get_member_permission_overrides", {
+      p_target_user: target
+    });
+
+    const overrideMap = new Map(
+      (overrides || []).map(item => [item.permission, item.allowed])
+    );
+
+    const container = $("memberOverrideChecks");
+
+    const categories = [...new Set(PERMISSIONS.map(item => item[2]))];
+
+    container.innerHTML = categories.map(category => `
+      <div class="permission-category">
+        <h3>${esc(category)}</h3>
+
+        ${PERMISSIONS.filter(item => item[2] === category).map(([key, label]) => {
+          const value = overrideMap.has(key)
+            ? overrideMap.get(key) === true ? "allow" : "deny"
+            : "default";
+
+          return `
+            <div class="permission-override-row"
+              style="padding:8px 0;border-bottom:1px solid rgba(212,175,55,.12);">
+              <strong>${esc(label)}</strong>
+
+              <select class="member-override-select" data-permission="${key}">
+                <option value="default" ${value === "default" ? "selected" : ""}>
+                  Rangstandard verwenden
+                </option>
+                <option value="allow" ${value === "allow" ? "selected" : ""}>
+                  Individuell erlauben
+                </option>
+                <option value="deny" ${value === "deny" ? "selected" : ""}>
+                  Individuell verweigern
+                </option>
+              </select>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `).join("");
+
+    container.querySelectorAll(".member-override-select").forEach(select => {
+      select.onchange = async () => {
+        const allowed = select.value === "default"
+          ? null
+          : select.value === "allow";
+
+        try {
+          await rpc("set_member_permission_override", {
+            p_target_user: target,
+            p_permission: select.dataset.permission,
+            p_allowed: allowed
+          });
+        } catch (error) {
+          showError(error);
+          await loadMemberOverrides();
+        }
+      };
+    });
+  }
+
+  if (overrideSelect) {
+    overrideSelect.onchange = () => {
+      loadMemberOverrides().catch(showError);
+    };
+
+    await loadMemberOverrides();
+  }
+
+  /* Aufgabenverwaltung */
+  let taskCatalog = [];
+
+  async function loadTaskManagement() {
+    taskCatalog = await rpc("get_task_catalog");
+
+    const catalog = $("taskCatalog");
+    const taskSelect = $("assignTaskSelect");
+
+    if (taskSelect) {
+      taskSelect.innerHTML = taskCatalog.map(task => `
+        <option value="${task.id}">${esc(task.title)}</option>
+      `).join("");
+    }
+
+    if (catalog) {
+      catalog.innerHTML = taskCatalog.length
+        ? taskCatalog.map(task => `
+            <div class="task-entry">
+              <strong>${esc(task.title)}</strong>
+              ${task.description
+                ? `<div class="subtle">${esc(task.description)}</div>`
+                : ""}
+              <div class="button-row">
+                <button class="outline-button small edit-catalog-task"
+                  data-id="${task.id}"
+                  data-title="${esc(task.title)}"
+                  data-description="${esc(task.description || "")}">
+                  Bearbeiten
+                </button>
+                <button class="outline-button small danger delete-catalog-task"
+                  data-id="${task.id}"
+                  data-title="${esc(task.title)}">
+                  Löschen
+                </button>
+              </div>
+            </div>
+          `).join("")
+        : '<p class="subtle">Noch keine Aufgaben angelegt.</p>';
+
+      catalog.querySelectorAll(".edit-catalog-task").forEach(button => {
+        button.onclick = async () => {
+          const title = prompt("Aufgabenname:", button.dataset.title);
+          if (title === null || !title.trim()) return;
+
+          const description = prompt(
+            "Beschreibung:",
+            button.dataset.description
+          );
+
+          if (description === null) return;
+
+          try {
+            await rpc("update_catalog_task", {
+              p_task_id: button.dataset.id,
+              p_title: title.trim(),
+              p_description: description.trim()
+            });
+
+            await loadTaskManagement();
+          } catch (error) {
+            showError(error);
+          }
+        };
+      });
+
+      catalog.querySelectorAll(".delete-catalog-task").forEach(button => {
+        button.onclick = async () => {
+          if (!confirmAction(
+            `Aufgabe "${button.dataset.title}" löschen? Zugehörige Zuweisungen werden ebenfalls entfernt.`
+          )) return;
+
+          try {
+            await rpc("delete_catalog_task", {
+              p_task_id: button.dataset.id
+            });
+
+            await loadTaskManagement();
+          } catch (error) {
+            showError(error);
+          }
+        };
+      });
+    }
+
+    const assignments = await rpc("get_member_task_assignments");
+    const assignedContainer = $("assignedTasks");
+
+    if (assignedContainer) {
+      assignedContainer.innerHTML = assignments.length
+        ? assignments.map(item => {
+            const member = members.find(person => person.id === item.user_id);
+
+            return `
+              <div class="task-entry">
+                <strong>${esc(member ? memberLabel(member) : "Unbekannt")}</strong>
+                <div>${esc(item.title)}</div>
+                <div class="subtle">
+                  ${item.completed ? "Erledigt" : "Offen"}
+                </div>
+
+                <button class="outline-button small toggle-task-completed"
+                  data-id="${item.assignment_id}"
+                  data-completed="${item.completed}">
+                  ${item.completed ? "Als offen markieren" : "Als erledigt markieren"}
+                </button>
+
+                <button class="outline-button small danger remove-task-assignment"
+                  data-id="${item.assignment_id}">
+                  Zuweisung entfernen
+                </button>
+              </div>
+            `;
+          }).join("")
+        : '<p class="subtle">Noch keine Aufgaben zugewiesen.</p>';
+
+      assignedContainer.querySelectorAll(".toggle-task-completed").forEach(button => {
+        button.onclick = async () => {
+          try {
+            await rpc("set_member_task_completed", {
+              p_assignment_id: button.dataset.id,
+              p_completed: button.dataset.completed !== "true"
+            });
+
+            await loadTaskManagement();
+          } catch (error) {
+            showError(error);
+          }
+        };
+      });
+
+      assignedContainer.querySelectorAll(".remove-task-assignment").forEach(button => {
+        button.onclick = async () => {
+          if (!confirmAction("Diese Aufgaben-Zuweisung entfernen?")) return;
+
+          try {
+            await rpc("remove_member_task_assignment", {
+              p_assignment_id: button.dataset.id
+            });
+
+            await loadTaskManagement();
+          } catch (error) {
+            showError(error);
+          }
+        };
+      });
+    }
+  }
+
+  $("taskCreateForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const title = $("newTaskTitle").value.trim();
+    const description = $("newTaskDescription").value.trim();
+
+    if (!title) return alert("Bitte einen Aufgabennamen eingeben.");
+
+    try {
+      await rpc("create_catalog_task", {
+        p_title: title,
+        p_description: description
+      });
+
+      $("newTaskTitle").value = "";
+      $("newTaskDescription").value = "";
+
+      await loadTaskManagement();
+    } catch (error) {
+      showError(error);
+    }
+  });
+
+  $("assignTaskForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const taskId = $("assignTaskSelect")?.value;
+    const userId = $("assignMemberSelect")?.value;
+
+    if (!taskId || !userId) {
+      return alert("Bitte Aufgabe und Mitglied auswählen.");
+    }
+
+    try {
+      await rpc("assign_catalog_task", {
+        p_task_id: taskId,
+        p_user_id: userId
+      });
+
+      await loadTaskManagement();
+      alert("Aufgabe wurde zugewiesen.");
+    } catch (error) {
+      showError(error);
+    }
+  });
+
+  if (mayManageTasks) {
+    await loadTaskManagement();
+  }
+
+  /* Registrierung */
+  $("toggleRegistration")?.addEventListener("click", async () => {
+    try {
+      registrationOpen = await rpc("set_registration_open", {
+        new_open: !registrationOpen
+      });
+
+      await renderAdmin(content);
+    } catch (error) {
+      showError(error);
+    }
+  });
+
+  /* Zweiten Admin ernennen */
+  $("appointAdmin")?.addEventListener("click", async () => {
+    const target = $("secondAdmin")?.value;
+
+    if (!target) return alert("Bitte ein Mitglied auswählen.");
+
+    if (!confirmAction("Dieses Mitglied zum zweiten Admin ernennen?")) return;
+
+    try {
+      await rpc("appoint_second_admin", {
+        target_user: target
+      });
+
+      alert("Zweiter Admin ernannt.");
+      await boot();
+    } catch (error) {
+      showError(error);
+    }
+  });
 }
 
-/* ABGABEN */
+/* =========================================================
+   ABGABEN – QUOTEN UND VERLAUF
+   ========================================================= */
+
 async function renderCollection(content) {
-  const mayView = can("collection.view") || can("collection.edit") ||
-    can("collection.event.delete") || can("collection.history.clear") ||
-    can("collection.quote.reset");
+  const permissions = [
+    "collection.view",
+    "collection.edit",
+    "collection.event.delete",
+    "collection.history.clear",
+    "collection.quote.reset"
+  ];
+
+  if (!permissions.some(can)) return noAccess(content);
 
   const mayEdit = can("collection.edit");
-  const mayDeleteEvent = can("collection.event.delete");
-  const mayClearHistory = can("collection.history.clear");
-  const mayResetQuotes = can("collection.quote.reset");
+  const mayDelete = can("collection.event.delete");
+  const mayClear = can("collection.history.clear");
+  const mayReset = can("collection.quote.reset");
 
-  if (!mayView) return noAccess(content);
+  const [membersResult, eventsResult, participantsResult, resetsResult] =
+    await Promise.all([
+      db.from("profiles")
+        .select("id,username,display_name,rank,created_at")
+        .eq("active", true)
+        .order("username"),
 
-  const [membersResult, eventsResult, participantsResult] = await Promise.all([
-    db.from("profiles")
-      .select("id,username,display_name,rank,created_at")
-      .eq("active", true)
-      .order("username"),
+      db.from("collection_events")
+        .select("id,item_name,quantity,created_by,created_at")
+        .order("created_at", { ascending: false }),
 
-    db.from("collection_events")
-      .select("id,item_name,quantity,created_by,created_at")
-      .order("created_at", { ascending: false }),
+      db.from("collection_participants")
+        .select("id,event_id,user_id"),
 
-    db.from("collection_participants")
-      .select("id,event_id,user_id")
-  ]);
+      rpc("get_collection_quota_resets")
+    ]);
 
   if (membersResult.error) throw membersResult.error;
   if (eventsResult.error) throw eventsResult.error;
@@ -1328,89 +2113,68 @@ async function renderCollection(content) {
   const members = membersResult.data || [];
   const events = eventsResult.data || [];
   const participants = participantsResult.data || [];
+  const resets = resetsResult || [];
 
-  const memberById = new Map(members.map(member => [member.id, member]));
-  const eventById = new Map(events.map(event => [event.id, event]));
+  const resetByMember = new Map(
+    resets.map(item => [item.user_id, new Date(item.reset_at).getTime()])
+  );
+
+  const memberById = new Map(
+    members.map(member => [member.id, member])
+  );
+
+  const eventById = new Map(
+    events.map(event => [event.id, event])
+  );
 
   const participantsByEvent = new Map();
-  const abgabeCounts = new Map(members.map(member => [member.id, 0]));
 
-  participants.forEach(participant => {
-    if (!participantsByEvent.has(participant.event_id)) {
-      participantsByEvent.set(participant.event_id, []);
+  participants.forEach(item => {
+    if (!participantsByEvent.has(item.event_id)) {
+      participantsByEvent.set(item.event_id, []);
     }
 
-    participantsByEvent.get(participant.event_id).push(participant.user_id);
-
-    const member = memberById.get(participant.user_id);
-    const event = eventById.get(participant.event_id);
-
-    if (!member || !event || !member.created_at || !event.created_at) return;
-
-    const joinedAt = new Date(member.created_at).getTime();
-    const submittedAt = new Date(event.created_at).getTime();
-
-    // Nur Abgaben ab dem Beitrittsdatum des jeweiligen Mitglieds zählen.
-    if (submittedAt >= joinedAt) {
-      abgabeCounts.set(
-        member.id,
-        (abgabeCounts.get(member.id) || 0) + 1
-      );
-    }
+    participantsByEvent.get(item.event_id).push(item.user_id);
   });
 
-  const memberName = id => {
-    const member = memberById.get(id);
-    return member
-      ? (member.username || member.display_name || "Mitglied")
-      : "Unbekanntes Mitglied";
-  };
-
-  const formatDateTime = value => value
-    ? new Date(value).toLocaleString("de-DE", {
-        dateStyle: "short",
-        timeStyle: "short"
-      })
-    : "–";
-
-  // Für jedes Mitglied wird die Gruppe ab dessen Beitritt betrachtet.
-  // Der Nenner enthält alle Teilnehmer-Abgaben in diesem Zeitraum.
   const quotaByMember = new Map();
 
   members.forEach(member => {
     const joinedAt = member.created_at
       ? new Date(member.created_at).getTime()
-      : Infinity;
+      : 0;
 
-    let groupAbgaben = 0;
-    let ownAbgaben = 0;
+    const resetAt = resetByMember.get(member.id) || 0;
+    const eligibleFrom = Math.max(joinedAt, resetAt);
 
-    events.forEach(event => {
-      const eventTime = event.created_at
-        ? new Date(event.created_at).getTime()
-        : NaN;
-
-      if (eventTime < joinedAt || !Number.isFinite(eventTime)) return;
-
-      const eventParticipants = participantsByEvent.get(event.id) || [];
-
-      groupAbgaben += eventParticipants.length;
-
-      ownAbgaben += eventParticipants.filter(
-        userId => userId === member.id
-      ).length;
+    // Der Nenner zählt jedes Abgabeereignis genau einmal.
+    const eligibleEvents = events.filter(event => {
+      const time = new Date(event.created_at).getTime();
+      return Number.isFinite(time) && time >= eligibleFrom;
     });
 
-    const percentage = groupAbgaben > 0
-      ? (ownAbgaben / groupAbgaben) * 100
+    const ownAbgaben = eligibleEvents.filter(event => {
+      const ids = participantsByEvent.get(event.id) || [];
+      return ids.includes(member.id);
+    }).length;
+
+    const totalEvents = eligibleEvents.length;
+
+    const percentage = totalEvents
+      ? ownAbgaben / totalEvents * 100
       : 0;
 
     quotaByMember.set(member.id, {
       ownAbgaben,
-      groupAbgaben,
+      totalEvents,
       percentage
     });
   });
+
+  const memberName = id => {
+    const member = memberById.get(id);
+    return member ? memberLabel(member) : "Unbekanntes Mitglied";
+  };
 
   content.innerHTML = `
     ${mayEdit ? `
@@ -1418,7 +2182,8 @@ async function renderCollection(content) {
         <h2>Neue Abgabe eintragen</h2>
 
         <form id="collectionForm">
-          <label class="field">Was wurde abgegeben?
+          <label class="field">
+            Was wurde abgegeben?
             <input id="collectionItem"
               type="text"
               maxlength="120"
@@ -1426,28 +2191,25 @@ async function renderCollection(content) {
               placeholder="z. B. Metall, Holz, Material">
           </label>
 
-          <label class="field">Menge
+          <label class="field">
+            Menge
             <input id="collectionQuantity"
               type="number"
               min="1"
               step="1"
-              required
-              placeholder="z. B. 90">
+              required>
           </label>
 
           <div class="field">
-            <div class="row-between">
-              <strong>Mitglieder auswählen</strong>
+            <strong>Mitglieder auswählen</strong>
 
-              <div class="button-row">
-                <button type="button" class="small-button" id="collectionSelectAll">
-                  Alle auswählen
-                </button>
-
-                <button type="button" class="small-button" id="collectionSelectNone">
-                  Auswahl aufheben
-                </button>
-              </div>
+            <div class="button-row" style="margin:10px 0;">
+              <button type="button" class="outline-button small" id="collectionSelectAll">
+                Alle auswählen
+              </button>
+              <button type="button" class="outline-button small" id="collectionSelectNone">
+                Auswahl aufheben
+              </button>
             </div>
 
             <div class="collection-member-list" id="collectionMemberList">
@@ -1455,27 +2217,22 @@ async function renderCollection(content) {
                 <label class="checkline">
                   <input type="checkbox"
                     name="collectionMember"
-                    value="${esc(member.id)}">
-
-                  ${esc(member.username || member.display_name || "Mitglied")}
-                  – ${esc(getRankName(member.rank))}
+                    value="${member.id}">
+                  ${esc(memberLabel(member))} – ${esc(rankLabel(member.rank))}
                 </label>
-              `).join("") || '<p class="subtle">Keine aktiven Mitglieder gefunden.</p>'}
+              `).join("")}
             </div>
           </div>
 
           <p class="subtle">
-            Jede ausgewählte Person erhält eine eigene Abgabe.
-            Die Menge wird im Verlauf gespeichert.
+            Die Abgabe wird für jedes ausgewählte Mitglied eingetragen.
           </p>
 
-          <button type="submit"
-            class="gold-button"
-            id="saveCollection">
+          <button type="submit" class="gold-button" id="saveCollection">
             Abgabe speichern
           </button>
 
-          <p id="collectionMessage" class="subtle" aria-live="polite"></p>
+          <p id="collectionMessage" class="subtle"></p>
         </form>
       </section>
     ` : ""}
@@ -1485,28 +2242,18 @@ async function renderCollection(content) {
         <div>
           <h2>Abgabequoten</h2>
           <p class="subtle">
-            Die Quote berechnet sich aus den eigenen Abgaben im Verhältnis
-            zu allen Gruppenabgaben seit dem jeweiligen Beitrittsdatum.
-            Frühere Abgaben werden nicht berücksichtigt.
+            Eigene Abgaben geteilt durch alle Abgabeereignisse seit Beitritt
+            beziehungsweise letztem Quoten-Reset.
           </p>
         </div>
 
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          ${mayResetQuotes ? `
-            <button type="button"
-              class="outline-button danger"
-              id="resetCollectionQuotes">
-              Abgaben zurücksetzen
-            </button>
-          ` : ""}
-
-          ${mayClearHistory ? `
-            <button type="button"
-              class="outline-button danger"
-              id="clearCollectionHistory">
-              Gesamten Verlauf löschen
-            </button>
-          ` : ""}
+        <div class="button-row">
+          ${mayReset
+            ? '<button class="outline-button danger" id="resetCollectionQuotes">Quoten zurücksetzen</button>'
+            : ""}
+          ${mayClear
+            ? '<button class="outline-button danger" id="clearCollectionHistory">Gesamten Verlauf löschen</button>'
+            : ""}
         </div>
       </div>
 
@@ -1516,24 +2263,19 @@ async function renderCollection(content) {
             <tr>
               <th>Mitglied</th>
               <th>Eigene Abgaben</th>
-              <th>Gruppenabgaben seit Beitritt</th>
+              <th>Abgaben seit Beginn</th>
               <th>Quote</th>
             </tr>
           </thead>
-
           <tbody>
             ${members.map(member => {
-              const quota = quotaByMember.get(member.id) || {
-                ownAbgaben: 0,
-                groupAbgaben: 0,
-                percentage: 0
-              };
+              const quota = quotaByMember.get(member.id);
 
               return `
                 <tr>
-                  <td>${esc(member.username || member.display_name || "Mitglied")}</td>
+                  <td>${esc(memberLabel(member))}</td>
                   <td>${quota.ownAbgaben}</td>
-                  <td>${quota.groupAbgaben}</td>
+                  <td>${quota.totalEvents}</td>
                   <td>
                     <strong>
                       ${quota.percentage.toLocaleString("de-DE", {
@@ -1543,7 +2285,7 @@ async function renderCollection(content) {
                   </td>
                 </tr>
               `;
-            }).join("") || '<tr><td colspan="4">Keine Mitglieder vorhanden.</td></tr>'}
+            }).join("")}
           </tbody>
         </table>
       </div>
@@ -1553,169 +2295,141 @@ async function renderCollection(content) {
       <h2>Abgabeverlauf</h2>
       <p class="subtle">Die neuesten Einträge stehen oben.</p>
 
-      <div class="collection-history" id="collectionHistory">
-        ${events.map(event => {
-          const ids = participantsByEvent.get(event.id) || [];
+      ${events.map(event => {
+        const ids = participantsByEvent.get(event.id) || [];
 
-          return `
-            <article class="collection-history-item">
-              <div class="row-between">
-                <h3>${esc(event.item_name)}</h3>
-                <strong>
-                  ${Number(event.quantity).toLocaleString("de-DE")} Stück
-                </strong>
-              </div>
+        return `
+          <article class="collection-history-item">
+            <div class="row-between">
+              <h3>${esc(event.item_name)}</h3>
+              <strong>${Number(event.quantity).toLocaleString("de-DE")} Stück</strong>
+            </div>
 
-              <p class="subtle">
-                ${formatDateTime(event.created_at)}
-                · Eingetragen von: ${esc(memberName(event.created_by))}
-              </p>
+            <p class="subtle">
+              ${formatDateTime(event.created_at)}
+              · Eingetragen von: ${esc(memberName(event.created_by))}
+            </p>
 
-              <p>
-                <strong>Abgaben (${ids.length}):</strong>
-                ${ids.length
-                  ? ids.map(id => esc(memberName(id))).join(", ")
-                  : "Keine Angaben"}
-              </p>
+            <p>
+              <strong>Abgaben (${ids.length}):</strong>
+              ${ids.length
+                ? ids.map(id => esc(memberName(id))).join(", ")
+                : "Keine Angaben"}
+            </p>
 
-              ${mayDeleteEvent ? `
-                <button type="button"
-                  class="outline-button small danger delete-collection-event"
-                  data-id="${esc(event.id)}"
-                  data-item="${esc(event.item_name)}">
+            ${mayDelete
+              ? `<button class="outline-button small danger delete-collection-event"
+                  data-id="${event.id}" data-item="${esc(event.item_name)}">
                   Diese Abgabe löschen
-                </button>
-              ` : ""}
-            </article>
-          `;
-        }).join("") || '<p class="subtle">Bisher wurden keine Abgaben eingetragen.</p>'}
-      </div>
+                </button>`
+              : ""}
+          </article>
+        `;
+      }).join("") || '<p class="subtle">Bisher wurden keine Abgaben eingetragen.</p>'}
     </section>
   `;
 
   $("collectionSelectAll")?.addEventListener("click", () => {
-    $("collectionMemberList")
-      ?.querySelectorAll('input[name="collectionMember"]')
+    content.querySelectorAll('input[name="collectionMember"]')
       .forEach(input => input.checked = true);
   });
 
   $("collectionSelectNone")?.addEventListener("click", () => {
-    $("collectionMemberList")
-      ?.querySelectorAll('input[name="collectionMember"]')
+    content.querySelectorAll('input[name="collectionMember"]')
       .forEach(input => input.checked = false);
   });
 
   content.querySelectorAll(".delete-collection-event").forEach(button => {
     button.onclick = async () => {
       if (!confirmAction(
-        `Den Eintrag "${button.dataset.item}" wirklich löschen?\n\n` +
-        "Die zugehörigen Abgaben werden ebenfalls entfernt und die Quoten neu berechnet."
+        `Abgabe "${button.dataset.item}" wirklich löschen?`
       )) return;
 
       try {
-        button.disabled = true;
-
         await rpc("delete_collection_event", {
           target_event: button.dataset.id
         });
 
         await renderCollection(content);
       } catch (error) {
-        button.disabled = false;
-        alert(error.message || "Die Abgabe konnte nicht gelöscht werden.");
+        showError(error);
       }
     };
   });
 
   $("clearCollectionHistory")?.addEventListener("click", async () => {
     if (!confirmAction(
-      "Wirklich den gesamten Abgabeverlauf einschließlich aller Abgaben löschen?\n\n" +
-      "Alle Quoten stehen danach auf 0 %."
+      "Den gesamten Abgabeverlauf einschließlich aller zugehörigen Einträge löschen?"
     )) return;
 
     try {
       await rpc("clear_collection_history");
-
-      alert("Der gesamte Abgabeverlauf wurde gelöscht. Alle Quoten stehen jetzt auf 0 %.");
-
+      alert("Der Abgabeverlauf wurde gelöscht.");
       await renderCollection(content);
     } catch (error) {
-      alert(error.message || "Der Abgabeverlauf konnte nicht gelöscht werden.");
+      showError(error);
     }
   });
 
   $("resetCollectionQuotes")?.addEventListener("click", async () => {
     if (!confirmAction(
-      "Alle Abgaben zurücksetzen?\n\n" +
-      "Dabei werden alle gespeicherten Abgaben gelöscht und alle Quoten auf 0 % gesetzt."
+      "Die Quoten aller aktiven Mitglieder auf 0 % zurücksetzen?\n\n" +
+      "Die bisherige Abgabenhistorie bleibt erhalten. Ab jetzt beginnt die neue Berechnungsperiode."
     )) return;
 
     try {
       await rpc("reset_collection_quotes");
-
-      alert("Alle Abgaben wurden zurückgesetzt.");
-
+      alert("Die Quoten wurden zurückgesetzt. Die Abgabenhistorie bleibt erhalten.");
       await renderCollection(content);
     } catch (error) {
-      alert(error.message || "Die Abgaben konnten nicht zurückgesetzt werden.");
+      showError(error);
     }
   });
 
-  const form = $("collectionForm");
-  const memberList = $("collectionMemberList");
+  $("collectionForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
 
-  if (form) {
-    form.onsubmit = async event => {
-      event.preventDefault();
+    const itemName = $("collectionItem")?.value.trim();
+    const quantity = Number($("collectionQuantity")?.value);
 
-      const itemName = $("collectionItem")?.value.trim();
-      const quantity = Number($("collectionQuantity")?.value);
+    const memberIds = [
+      ...content.querySelectorAll('input[name="collectionMember"]:checked')
+    ].map(input => input.value);
 
-      const memberIds = memberList
-        ? [...memberList.querySelectorAll('input[name="collectionMember"]:checked')]
-            .map(input => input.value)
-        : [];
+    if (!itemName) return alert("Bitte eingeben, was abgegeben wurde.");
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      return alert("Bitte eine gültige Menge eingeben.");
+    }
+    if (!memberIds.length) {
+      return alert("Bitte mindestens ein Mitglied auswählen.");
+    }
 
-      const message = $("collectionMessage");
-      const saveButton = $("saveCollection");
+    const button = $("saveCollection");
+    const message = $("collectionMessage");
 
-      try {
-        if (!itemName) {
-          throw new Error("Bitte gib ein, was abgegeben wurde.");
-        }
+    try {
+      if (button) button.disabled = true;
+      if (message) message.textContent = "Abgabe wird gespeichert…";
 
-        if (!Number.isInteger(quantity) || quantity < 1) {
-          throw new Error("Bitte gib eine gültige Menge ein.");
-        }
+      await rpc("create_collection_event", {
+        p_item_name: itemName,
+        p_quantity: quantity,
+        p_member_ids: memberIds
+      });
 
-        if (!memberIds.length) {
-          throw new Error("Bitte wähle mindestens ein Mitglied aus.");
-        }
-
-        if (saveButton) saveButton.disabled = true;
-        if (message) message.textContent = "Abgabe wird gespeichert…";
-
-        await rpc("create_collection_event", {
-          p_item_name: itemName,
-          p_quantity: quantity,
-          p_member_ids: memberIds
-        });
-
-        await renderCollection(content);
-        msg("Abgabe erfolgreich gespeichert.");
-      } catch (error) {
-        if (message) {
-          message.textContent =
-            error.message || "Die Abgabe konnte nicht gespeichert werden.";
-        }
-
-        if (saveButton) saveButton.disabled = false;
-      }
-    };
-  }
+      await renderCollection(content);
+      msg("Abgabe erfolgreich gespeichert.");
+    } catch (error) {
+      if (message) message.textContent = error.message;
+      if (button) button.disabled = false;
+    }
+  });
 }
 
-/* PROTOKOLLE */
+/* =========================================================
+   PROTOKOLLE
+   ========================================================= */
+
 async function renderProtocols(content) {
   const mayView = can("protocols.view");
   const mayCreate = can("protocols.create");
@@ -1726,13 +2440,11 @@ async function renderProtocols(content) {
     return noAccess(content);
   }
 
-  let selectedProtocolId = null;
-
-  const canReadProtocols = mayView || mayEdit || mayDelete;
-
   let protocols = [];
 
-  if (canReadProtocols) {
+  const canRead = mayView || mayEdit || mayDelete;
+
+  if (canRead) {
     const { data, error } = await db.from("protocols")
       .select("id,title,content,created_by,created_at,updated_by,updated_at,created_by_name,updated_by_name")
       .order("created_at", { ascending: false });
@@ -1741,36 +2453,28 @@ async function renderProtocols(content) {
     protocols = data || [];
   }
 
-  function showProtocolList() {
-    selectedProtocolId = null;
-
+  function showList() {
     content.innerHTML = `
       ${mayCreate ? `
         <section class="panel">
           <h2>Neues Protokoll erstellen</h2>
 
           <form id="protocolCreateForm">
-            <label class="field">Titel
-              <input id="protocolTitle"
-                type="text"
-                maxlength="200"
-                required
-                placeholder="Titel des Protokolls">
+            <label class="field">
+              Titel
+              <input id="protocolTitle" maxlength="200" required>
             </label>
 
-            <label class="field">Protokolltext
-              <textarea id="protocolContent"
-                required
-                rows="12"
-                placeholder="Hier den vollständigen Protokolltext eingeben..."
-                style="width:100%; min-height:220px; resize:vertical;"></textarea>
+            <label class="field">
+              Protokolltext
+              <textarea id="protocolContent" rows="12" required
+                style="width:100%;min-height:220px;resize:vertical;"></textarea>
             </label>
 
             <button type="submit" class="gold-button" id="protocolCreateButton">
               Protokoll speichern
             </button>
-
-            <p id="protocolCreateMessage" class="subtle" aria-live="polite"></p>
+            <p id="protocolCreateMessage" class="subtle"></p>
           </form>
         </section>
       ` : ""}
@@ -1778,30 +2482,29 @@ async function renderProtocols(content) {
       <section class="panel">
         <h2>Gespeicherte Protokolle</h2>
 
-        ${!canReadProtocols
-          ? '<p class="subtle">Du kannst Protokolle erstellen, hast aber keine Berechtigung, gespeicherte Protokolle anzusehen.</p>'
+        ${!canRead
+          ? '<p class="subtle">Du kannst Protokolle erstellen, aber nicht ansehen.</p>'
           : protocols.length
             ? protocols.map(protocol => `
                 <article class="protocol-list-item"
-                  style="padding:14px; margin:10px 0; border:1px solid rgba(212,175,55,0.25); border-radius:10px;">
-                  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
-                    <div style="flex:1; min-width:180px;">
-                      <h3 style="margin:0 0 8px;">${esc(protocol.title)}</h3>
+                  style="padding:14px;margin:10px 0;border:1px solid rgba(212,175,55,.25);border-radius:10px;">
+                  <div class="toolbar" style="justify-content:space-between;">
+                    <div>
+                      <h3>${esc(protocol.title)}</h3>
                       <div class="subtle">
                         Erstellt von ${esc(protocol.created_by_name || "Unbekannt")}
-                        · ${protocol.created_at ? new Date(protocol.created_at).toLocaleString("de-DE") : "–"}
+                        · ${formatDateTime(protocol.created_at)}
                       </div>
-                      ${protocol.updated_at ? `
-                        <div class="subtle">
-                          Zuletzt bearbeitet von ${esc(protocol.updated_by_name || "Unbekannt")}
-                          · ${new Date(protocol.updated_at).toLocaleString("de-DE")}
-                        </div>
-                      ` : ""}
+                      ${protocol.updated_at
+                        ? `<div class="subtle">
+                            Bearbeitet von ${esc(protocol.updated_by_name || "Unbekannt")}
+                            · ${formatDateTime(protocol.updated_at)}
+                          </div>`
+                        : ""}
                     </div>
 
-                    <button type="button"
-                      class="gold-button small open-protocol"
-                      data-id="${esc(protocol.id)}">
+                    <button class="gold-button small open-protocol"
+                      data-id="${protocol.id}">
                       Protokoll öffnen
                     </button>
                   </div>
@@ -1812,85 +2515,66 @@ async function renderProtocols(content) {
       </section>
     `;
 
-    const createForm = $("protocolCreateForm");
+    $("protocolCreateForm")?.addEventListener("submit", async event => {
+      event.preventDefault();
 
-    if (createForm) {
-      createForm.onsubmit = async event => {
-        event.preventDefault();
+      const title = $("protocolTitle").value.trim();
+      const text = $("protocolContent").value.trim();
 
-        const title = $("protocolTitle")?.value.trim();
-        const text = $("protocolContent")?.value.trim();
-        const button = $("protocolCreateButton");
-        const message = $("protocolCreateMessage");
+      if (!title || !text) return alert("Bitte Titel und Text eingeben.");
 
-        if (!title) {
-          if (message) message.textContent = "Bitte einen Titel eingeben.";
-          return;
-        }
+      const button = $("protocolCreateButton");
+      const message = $("protocolCreateMessage");
 
-        if (!text) {
-          if (message) message.textContent = "Bitte einen Protokolltext eingeben.";
-          return;
-        }
+      try {
+        button.disabled = true;
+        message.textContent = "Protokoll wird gespeichert…";
 
-        try {
-          if (button) button.disabled = true;
-          if (message) message.textContent = "Protokoll wird gespeichert…";
+        await rpc("create_protocol", {
+          p_title: title,
+          p_content: text
+        });
 
-          await rpc("create_protocol", {
-            p_title: title,
-            p_content: text
-          });
-
-          alert("Das Protokoll wurde gespeichert.");
-
-          const { data, error } = await db.from("protocols")
-            .select("id,title,content,created_by,created_at,updated_by,updated_at,created_by_name,updated_by_name")
-            .order("created_at", { ascending: false });
-
-          if (error) throw error;
-
-          protocols = data || [];
-          showProtocolList();
-        } catch (error) {
-          if (message) message.textContent =
-            error.message || "Das Protokoll konnte nicht gespeichert werden.";
-
-          if (button) button.disabled = false;
-        }
-      };
-    }
+        await reloadProtocols();
+        showList();
+      } catch (error) {
+        message.textContent = error.message;
+        button.disabled = false;
+      }
+    });
 
     content.querySelectorAll(".open-protocol").forEach(button => {
       button.onclick = () => {
         const protocol = protocols.find(item => item.id === button.dataset.id);
-        if (protocol) showProtocolDetail(protocol);
+        if (protocol) showDetail(protocol);
       };
     });
   }
 
-  function showProtocolDetail(protocol) {
-    selectedProtocolId = protocol.id;
+  async function reloadProtocols() {
+    const { data, error } = await db.from("protocols")
+      .select("id,title,content,created_by,created_at,updated_by,updated_at,created_by_name,updated_by_name")
+      .order("created_at", { ascending: false });
 
+    if (error) throw error;
+    protocols = data || [];
+  }
+
+  function showDetail(protocol) {
     content.innerHTML = `
       <section class="panel">
-        <div class="toolbar" style="justify-content:space-between; align-items:center;">
-          <button type="button" class="outline-button" id="protocolBack">
+        <div class="toolbar" style="justify-content:space-between;">
+          <button class="outline-button" id="protocolBack">
             ← Zurück zu allen Protokollen
           </button>
 
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            ${mayEdit ? `
-              <button type="button" class="gold-button small" id="protocolEdit">
-                Bearbeiten
-              </button>
-            ` : ""}
-
-            ${mayDelete ? `
-              <button type="button" class="outline-button danger small" id="protocolDelete">
-                Löschen
-              </button>
-            ` : ""}
+          <div class="button-row">
+            ${mayEdit
+              ? '<button class="gold-button small" id="protocolEdit">Bearbeiten</button>'
+              : ""}
+            ${mayDelete
+              ? '<button class="outline-button danger small" id="protocolDelete">Löschen</button>'
+              : ""}
           </div>
         </div>
 
@@ -1898,114 +2582,96 @@ async function renderProtocols(content) {
 
         <div class="subtle">
           Erstellt von ${esc(protocol.created_by_name || "Unbekannt")}
-          · ${protocol.created_at ? new Date(protocol.created_at).toLocaleString("de-DE") : "–"}
+          · ${formatDateTime(protocol.created_at)}
         </div>
 
-        ${protocol.updated_at ? `
-          <div class="subtle">
-            Zuletzt bearbeitet von ${esc(protocol.updated_by_name || "Unbekannt")}
-            · ${new Date(protocol.updated_at).toLocaleString("de-DE")}
-          </div>
-        ` : ""}
+        ${protocol.updated_at
+          ? `<div class="subtle">
+              Zuletzt bearbeitet von ${esc(protocol.updated_by_name || "Unbekannt")}
+              · ${formatDateTime(protocol.updated_at)}
+            </div>`
+          : ""}
 
         <div class="protocol-full-text"
-          style="margin-top:20px; padding:16px; border:1px solid rgba(212,175,55,0.25); border-radius:10px; white-space:pre-wrap; overflow-wrap:anywhere; max-height:70vh; overflow-y:auto; line-height:1.6;">${esc(protocol.content)}</div>
+          style="margin-top:20px;padding:16px;border:1px solid rgba(212,175,55,.25);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:70vh;overflow-y:auto;line-height:1.6;">
+          ${esc(protocol.content)}
+        </div>
       </section>
     `;
 
-    $("protocolBack")?.addEventListener("click", showProtocolList);
+    $("protocolBack").onclick = showList;
 
     $("protocolEdit")?.addEventListener("click", () => {
-      showProtocolEditor(protocol);
+      showEditor(protocol);
     });
 
     $("protocolDelete")?.addEventListener("click", async () => {
       if (!confirmAction(
-        `Das Protokoll "${protocol.title}" wirklich löschen?\n\nDieser Vorgang kann nicht rückgängig gemacht werden.`
+        `Protokoll "${protocol.title}" wirklich löschen?`
       )) return;
 
       try {
-        const button = $("protocolDelete");
-        if (button) button.disabled = true;
-
         await rpc("delete_protocol", {
           target_protocol: protocol.id
         });
 
-        alert("Das Protokoll wurde gelöscht.");
-
-        const { data, error } = await db.from("protocols")
-          .select("id,title,content,created_by,created_at,updated_by,updated_at,created_by_name,updated_by_name")
-          .order("created_at", { ascending: false });
-
-        if (error) throw error;
-
-        protocols = data || [];
-        showProtocolList();
+        await reloadProtocols();
+        showList();
       } catch (error) {
-        alert(error.message || "Das Protokoll konnte nicht gelöscht werden.");
-        const button = $("protocolDelete");
-        if (button) button.disabled = false;
+        showError(error);
       }
     });
   }
 
-  function showProtocolEditor(protocol) {
+  function showEditor(protocol) {
     content.innerHTML = `
       <section class="panel">
         <h2>Protokoll bearbeiten</h2>
 
         <form id="protocolEditForm">
-          <label class="field">Titel
-            <input id="protocolEditTitle"
-              type="text"
-              maxlength="200"
-              required
-              value="${esc(protocol.title)}">
+          <label class="field">
+            Titel
+            <input id="protocolEditTitle" maxlength="200"
+              value="${esc(protocol.title)}" required>
           </label>
 
-          <label class="field">Protokolltext
-            <textarea id="protocolEditContent"
-              required
-              rows="16"
-              style="width:100%; min-height:300px; resize:vertical;">${esc(protocol.content)}</textarea>
+          <label class="field">
+            Protokolltext
+            <textarea id="protocolEditContent" rows="16"
+              style="width:100%;min-height:300px;resize:vertical;"
+              required>${esc(protocol.content)}</textarea>
           </label>
 
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="submit" class="gold-button" id="protocolSaveEdit">
+          <div class="button-row">
+            <button class="gold-button" type="submit" id="protocolSaveEdit">
               Änderungen speichern
             </button>
-
-            <button type="button" class="outline-button" id="protocolCancelEdit">
+            <button class="outline-button" type="button" id="protocolCancelEdit">
               Abbrechen
             </button>
           </div>
 
-          <p id="protocolEditMessage" class="subtle" aria-live="polite"></p>
+          <p id="protocolEditMessage" class="subtle"></p>
         </form>
       </section>
     `;
 
-    $("protocolCancelEdit")?.addEventListener("click", () => {
-      showProtocolDetail(protocol);
-    });
+    $("protocolCancelEdit").onclick = () => showDetail(protocol);
 
-    $("protocolEditForm")?.addEventListener("submit", async event => {
+    $("protocolEditForm").onsubmit = async event => {
       event.preventDefault();
 
-      const title = $("protocolEditTitle")?.value.trim();
-      const text = $("protocolEditContent")?.value.trim();
+      const title = $("protocolEditTitle").value.trim();
+      const text = $("protocolEditContent").value.trim();
+
+      if (!title || !text) return alert("Bitte Titel und Text eingeben.");
+
       const button = $("protocolSaveEdit");
       const message = $("protocolEditMessage");
 
-      if (!title || !text) {
-        if (message) message.textContent = "Bitte Titel und Protokolltext ausfüllen.";
-        return;
-      }
-
       try {
-        if (button) button.disabled = true;
-        if (message) message.textContent = "Änderungen werden gespeichert…";
+        button.disabled = true;
+        message.textContent = "Änderungen werden gespeichert…";
 
         await rpc("update_protocol", {
           target_protocol: protocol.id,
@@ -2013,29 +2679,22 @@ async function renderProtocols(content) {
           p_content: text
         });
 
-        const { data, error } = await db.from("protocols")
-          .select("id,title,content,created_by,created_at,updated_by,updated_at,created_by_name,updated_by_name")
-          .eq("id", protocol.id)
-          .single();
+        await reloadProtocols();
 
-        if (error) throw error;
-
-        const index = protocols.findIndex(item => item.id === protocol.id);
-        if (index >= 0) protocols[index] = data;
-
-        alert("Das Protokoll wurde aktualisiert.");
-        showProtocolDetail(data);
+        const updated = protocols.find(item => item.id === protocol.id);
+        if (updated) showDetail(updated);
       } catch (error) {
-        if (message) message.textContent =
-          error.message || "Die Änderungen konnten nicht gespeichert werden.";
-
-        if (button) button.disabled = false;
+        message.textContent = error.message;
+        button.disabled = false;
       }
-    });
+    };
   }
 
-  showProtocolList();
+  showList();
 }
 
-/* APP STARTEN */
+/* =========================================================
+   APP STARTEN
+   ========================================================= */
+
 init();
