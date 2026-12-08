@@ -1,4 +1,3 @@
-
 /* =========================================================
    RIVIERA – MITGLIEDERPORTAL
    Neues Rang-, Rechte- und Aufgabenverwaltungssystem
@@ -563,7 +562,7 @@ function noAccess(content) {
 }
 
 /* =========================================================
-   MITGLIEDER – NUR ÜBERSICHT
+   MITGLIEDER – ÜBERSICHT
    ========================================================= */
 
 async function renderMembers(content) {
@@ -1430,7 +1429,11 @@ async function renderStorage(content, prefix) {
 }
 
 /* =========================================================
+   ADMIN – TEIL 2 FOLGT
+   ========================================================= *//* =========================================================
    ADMIN – MITGLIEDER, RÄNGE, RECHTE UND AUFGABEN
+   Alle Bereiche sind unabhängig aufklappbar.
+   Mehrere Bereiche können gleichzeitig geöffnet bleiben.
    ========================================================= */
 
 async function renderAdmin(content) {
@@ -1446,22 +1449,169 @@ async function renderAdmin(content) {
   if (error) throw error;
 
   const mayGrant = isAdmin() || can("permissions.grant");
-  const mayManageMembers = isAdmin() || can("members.manage") || can("members.rank.edit");
+  const mayManageMembers =
+    isAdmin() || can("members.manage") || can("members.rank.edit");
   const mayManageTasks = isAdmin() || can("members.tasks.edit");
 
-  content.innerHTML = `
-    <div class="panel">
-      <h2>Mitgliederverwaltung</h2>
-      <p class="subtle">
-        Hier werden Mitgliedsnamen und Ränge verwaltet.
-        Ein Rangwechsel setzt individuelle Berechtigungsüberschreibungen zurück.
-      </p>
+  /*
+    Eigene Details-Elemente statt eines gemeinsamen Akkordeons:
+    Dadurch können mehrere Adminbereiche gleichzeitig offen sein.
+    Das Attribut "open" wird absichtlich nicht gesetzt.
+  */
+  const section = (title, description, body) => `
+    <details class="panel admin-collapsible">
+      <summary class="admin-collapsible-summary">
+        <span>
+          <strong>${esc(title)}</strong>
+          ${description
+            ? `<small class="admin-collapsible-description">${esc(description)}</small>`
+            : ""}
+        </span>
+        <span class="admin-chevron" aria-hidden="true">⌄</span>
+      </summary>
+      <div class="admin-collapsible-content">
+        ${body}
+      </div>
+    </details>
+  `;
 
-      ${mayManageMembers ? `
+  const permissionCategories = [...new Set(PERMISSIONS.map(item => item[2]))];
+
+  content.innerHTML = `
+    <style>
+      .admin-collapsible {
+        padding: 0 !important;
+        overflow: hidden;
+        margin-bottom: 14px;
+      }
+
+      .admin-collapsible-summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 18px 20px;
+        cursor: pointer;
+        list-style: none;
+        user-select: none;
+      }
+
+      .admin-collapsible-summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .admin-collapsible-summary::marker {
+        content: "";
+      }
+
+      .admin-collapsible-summary strong {
+        display: block;
+        color: #d4af37;
+        font-size: 16px;
+      }
+
+      .admin-collapsible-description {
+        display: block;
+        margin-top: 5px;
+        color: #aaa;
+        font-size: 12px;
+        font-weight: normal;
+      }
+
+      .admin-chevron {
+        flex: 0 0 auto;
+        color: #d4af37;
+        font-size: 24px;
+        line-height: 1;
+        transition: transform .2s ease;
+      }
+
+      .admin-collapsible[open] .admin-chevron {
+        transform: rotate(180deg);
+      }
+
+      .admin-collapsible[open] > .admin-collapsible-summary {
+        border-bottom: 1px solid rgba(212,175,55,.25);
+      }
+
+      .admin-collapsible-summary:hover {
+        background: rgba(212,175,55,.06);
+      }
+
+      .admin-collapsible-content {
+        padding: 18px 20px;
+      }
+
+      .admin-collapsible-content > .panel:first-child {
+        margin-top: 0;
+      }
+
+      .admin-collapsible-content > .panel:last-child {
+        margin-bottom: 0;
+      }
+
+      .admin-collapsible-content .permission-category {
+        padding: 12px;
+        margin: 12px 0;
+        border: 1px solid rgba(212,175,55,.18);
+        border-radius: 9px;
+      }
+
+      .admin-collapsible-content .permission-category h3 {
+        margin-top: 0;
+        color: #d4af37;
+      }
+
+      .admin-collapsible-content .permission-override-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .admin-collapsible-content .permission-override-row select {
+        min-width: 210px;
+      }
+
+      @media (max-width: 650px) {
+        .admin-collapsible-summary {
+          padding: 15px;
+        }
+
+        .admin-collapsible-content {
+          padding: 13px;
+        }
+
+        .admin-collapsible-content .permission-override-row {
+          align-items: stretch;
+          flex-direction: column;
+        }
+
+        .admin-collapsible-content .permission-override-row select {
+          width: 100%;
+        }
+      }
+    </style>
+
+    ${mayManageMembers ? section(
+      "Mitgliederverwaltung",
+      "Mitgliederränge ändern und Mitglieder verwalten",
+      `
+        <p class="subtle">
+          Hier werden Mitgliedsnamen und Ränge verwaltet.
+          Ein Rangwechsel setzt individuelle Berechtigungsüberschreibungen zurück.
+        </p>
+
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Mitglied</th><th>Rang</th><th>Neuer Rang</th><th>Aktion</th></tr>
+              <tr>
+                <th>Mitglied</th>
+                <th>Rang</th>
+                <th>Neuer Rang</th>
+                <th>Aktion</th>
+              </tr>
             </thead>
             <tbody>
               ${members.map(member => `
@@ -1484,6 +1634,7 @@ async function renderAdmin(content) {
                       data-name="${esc(member.display_name || memberLabel(member))}">
                       Rang speichern
                     </button>
+
                     ${can("members.remove") && member.role !== "founder_admin"
                       ? `<button class="outline-button small danger remove-member"
                           data-id="${member.id}" data-name="${esc(memberLabel(member))}">
@@ -1496,12 +1647,13 @@ async function renderAdmin(content) {
             </tbody>
           </table>
         </div>
-      ` : '<p class="subtle">Keine Berechtigung zur Mitgliederverwaltung.</p>'}
-    </div>
+      `
+    ) : ""}
 
-    ${mayGrant ? `
-      <div class="panel">
-        <h2>Standardberechtigungen der Ränge</h2>
+    ${mayGrant ? section(
+      "Rangberechtigungen",
+      "Standardrechte festlegen, die automatisch für einen Rang gelten",
+      `
         <p class="subtle">
           Diese Rechte gelten automatisch für alle Mitglieder des jeweiligen Ranges.
           Individuelle Überschreibungen bleiben davon getrennt.
@@ -1523,13 +1675,16 @@ async function renderAdmin(content) {
         <button class="gold-button" id="saveRankPermissions">
           Rangberechtigungen speichern
         </button>
-      </div>
+      `
+    ) : ""}
 
-      <div class="panel">
-        <h2>Individuelle Mitgliederrechte</h2>
+    ${mayGrant ? section(
+      "Individuelle Mitgliederrechte",
+      "Einzelne Rechte zusätzlich erlauben oder ausdrücklich verweigern",
+      `
         <p class="subtle">
           Individuelle Rechte überschreiben die Standardrechte des Ranges.
-          Erlauben, verweigern oder auf Rangstandard zurücksetzen.
+          Du kannst Rechte erlauben, verweigern oder wieder auf den Rangstandard zurücksetzen.
         </p>
 
         <label class="field">
@@ -1546,16 +1701,13 @@ async function renderAdmin(content) {
         <div id="memberOverrideChecks" class="permission-list">
           Wird geladen…
         </div>
-      </div>
-    ` : ""}
+      `
+    ) : ""}
 
-    ${mayManageTasks ? `
-      <div class="panel">
-        <h2>Aufgabenverwaltung</h2>
-        <p class="subtle">
-          Aufgaben werden zentral erstellt und anschließend Mitgliedern zugewiesen.
-        </p>
-
+    ${mayManageTasks ? section(
+      "Aufgabenverwaltung",
+      "Aufgabenkatalog erstellen, bearbeiten und löschen",
+      `
         <form id="taskCreateForm">
           <label class="field">
             Aufgabenname
@@ -1571,11 +1723,13 @@ async function renderAdmin(content) {
         </form>
 
         <div id="taskCatalog" style="margin-top:16px;">Wird geladen…</div>
-      </div>
+      `
+    ) : ""}
 
-      <div class="panel">
-        <h2>Aufgaben zuweisen</h2>
-
+    ${mayManageTasks ? section(
+      "Aufgaben zuweisen",
+      "Aufgaben einzelnen Mitgliedern zuweisen und Fortschritt verwalten",
+      `
         <form id="assignTaskForm">
           <label class="field">
             Aufgabe
@@ -1597,26 +1751,30 @@ async function renderAdmin(content) {
         </form>
 
         <div id="assignedTasks" style="margin-top:16px;"></div>
-      </div>
-    ` : ""}
+      `
+    ) : ""}
 
-    <div class="panel">
-      <h2>Registrierung</h2>
-      <p class="subtle">
-        Aktueller Status: ${registrationOpen ? "offen" : "gesperrt"}
-      </p>
+    ${can("registration.manage") || isAdmin() ? section(
+      "Registrierung",
+      "Registrierung für neue Mitglieder öffnen oder sperren",
+      `
+        <p class="subtle">
+          Aktueller Status: <strong>${registrationOpen ? "offen" : "gesperrt"}</strong>
+        </p>
 
-      ${can("registration.manage")
-        ? `<button id="toggleRegistration" class="gold-button">
-            ${registrationOpen ? "Registrierung sperren" : "Registrierung öffnen"}
-          </button>`
-        : '<p class="subtle">Keine Berechtigung zum Ändern.</p>'
-      }
-    </div>
+        ${can("registration.manage")
+          ? `<button id="toggleRegistration" class="gold-button">
+              ${registrationOpen ? "Registrierung sperren" : "Registrierung öffnen"}
+            </button>`
+          : '<p class="subtle">Keine Berechtigung zum Ändern.</p>'
+        }
+      `
+    ) : ""}
 
-    ${profile.role === "founder_admin" ? `
-      <div class="panel">
-        <h2>Admin-Verwaltung</h2>
+    ${profile.role === "founder_admin" ? section(
+      "Admin-Verwaltung",
+      "Zweiten Admin ernennen – der Gründer-Admin bleibt geschützt",
+      `
         <p class="subtle">
           Der Gründer-Admin ist geschützt. Maximal zwei Admin-Konten.
         </p>
@@ -1635,11 +1793,14 @@ async function renderAdmin(content) {
         <button class="gold-button" id="appointAdmin">
           Als zweiten Admin ernennen
         </button>
-      </div>
-    ` : ""}
+      `
+    ) : ""}
   `;
 
-  /* Rang speichern */
+  /* =======================================================
+     MITGLIEDER UND RÄNGE
+     ======================================================= */
+
   content.querySelectorAll(".save-member-rank").forEach(button => {
     button.onclick = async () => {
       const select = content.querySelector(
@@ -1674,7 +1835,6 @@ async function renderAdmin(content) {
     };
   });
 
-  /* Mitglied entfernen */
   content.querySelectorAll(".remove-member").forEach(button => {
     button.onclick = async () => {
       if (!confirmAction(
@@ -1693,13 +1853,17 @@ async function renderAdmin(content) {
     };
   });
 
-  /* Rangrechte laden und speichern */
+  /* =======================================================
+     RANGRECHTE LADEN UND SPEICHERN
+     ======================================================= */
+
   const rankSelect = $("rankPermissionSelect");
 
   async function loadRankPermissions() {
     if (!rankSelect) return;
 
     const rank = Number(rankSelect.value);
+
     const permissions = await rpc("get_rank_permissions", {
       p_rank: rank
     });
@@ -1707,11 +1871,12 @@ async function renderAdmin(content) {
     const current = new Set(normalizePermissionResult(permissions));
     const container = $("rankPermissionChecks");
 
-    const categories = [...new Set(PERMISSIONS.map(item => item[2]))];
+    if (!container) return;
 
-    container.innerHTML = categories.map(category => `
+    container.innerHTML = permissionCategories.map(category => `
       <div class="permission-category">
         <h3>${esc(category)}</h3>
+
         ${PERMISSIONS.filter(item => item[2] === category).map(([key, label]) => `
           <label class="checkline">
             <input type="checkbox" value="${key}" ${current.has(key) ? "checked" : ""}>
@@ -1732,6 +1897,7 @@ async function renderAdmin(content) {
 
   $("saveRankPermissions")?.addEventListener("click", async () => {
     const rank = Number(rankSelect.value);
+
     const permissions = [
       ...$("rankPermissionChecks").querySelectorAll("input:checked")
     ].map(input => input.value);
@@ -1757,7 +1923,10 @@ async function renderAdmin(content) {
     }
   });
 
-  /* Individuelle Rechte laden */
+  /* =======================================================
+     INDIVIDUELLE MITGLIEDERRECHTE
+     ======================================================= */
+
   const overrideSelect = $("overrideMemberSelect");
 
   async function loadMemberOverrides() {
@@ -1775,9 +1944,9 @@ async function renderAdmin(content) {
 
     const container = $("memberOverrideChecks");
 
-    const categories = [...new Set(PERMISSIONS.map(item => item[2]))];
+    if (!container) return;
 
-    container.innerHTML = categories.map(category => `
+    container.innerHTML = permissionCategories.map(category => `
       <div class="permission-category">
         <h3>${esc(category)}</h3>
 
@@ -1787,8 +1956,7 @@ async function renderAdmin(content) {
             : "default";
 
           return `
-            <div class="permission-override-row"
-              style="padding:8px 0;border-bottom:1px solid rgba(212,175,55,.12);">
+            <div class="permission-override-row">
               <strong>${esc(label)}</strong>
 
               <select class="member-override-select" data-permission="${key}">
@@ -1836,7 +2004,10 @@ async function renderAdmin(content) {
     await loadMemberOverrides();
   }
 
-  /* Aufgabenverwaltung */
+  /* =======================================================
+     AUFGABENVERWALTUNG UND ZUWEISUNGEN
+     ======================================================= */
+
   let taskCatalog = [];
 
   async function loadTaskManagement() {
@@ -1856,9 +2027,11 @@ async function renderAdmin(content) {
         ? taskCatalog.map(task => `
             <div class="task-entry">
               <strong>${esc(task.title)}</strong>
+
               ${task.description
                 ? `<div class="subtle">${esc(task.description)}</div>`
                 : ""}
+
               <div class="button-row">
                 <button class="outline-button small edit-catalog-task"
                   data-id="${task.id}"
@@ -1866,6 +2039,7 @@ async function renderAdmin(content) {
                   data-description="${esc(task.description || "")}">
                   Bearbeiten
                 </button>
+
                 <button class="outline-button small danger delete-catalog-task"
                   data-id="${task.id}"
                   data-title="${esc(task.title)}">
@@ -1933,6 +2107,7 @@ async function renderAdmin(content) {
               <div class="task-entry">
                 <strong>${esc(member ? memberLabel(member) : "Unbekannt")}</strong>
                 <div>${esc(item.title)}</div>
+
                 <div class="subtle">
                   ${item.completed ? "Erledigt" : "Offen"}
                 </div>
@@ -2035,7 +2210,10 @@ async function renderAdmin(content) {
     await loadTaskManagement();
   }
 
-  /* Registrierung */
+  /* =======================================================
+     REGISTRIERUNG
+     ======================================================= */
+
   $("toggleRegistration")?.addEventListener("click", async () => {
     try {
       registrationOpen = await rpc("set_registration_open", {
@@ -2048,7 +2226,10 @@ async function renderAdmin(content) {
     }
   });
 
-  /* Zweiten Admin ernennen */
+  /* =======================================================
+     ZWEITEN ADMIN ERNENNEN
+     ======================================================= */
+
   $("appointAdmin")?.addEventListener("click", async () => {
     const target = $("secondAdmin")?.value;
 
@@ -2070,6 +2251,8 @@ async function renderAdmin(content) {
 }
 
 /* =========================================================
+   ABGABEN – TEIL 3 FOLGT
+   ========================================================= *//* =========================================================
    ABGABEN – QUOTEN UND VERLAUF
    ========================================================= */
 
@@ -2123,10 +2306,6 @@ async function renderCollection(content) {
     members.map(member => [member.id, member])
   );
 
-  const eventById = new Map(
-    events.map(event => [event.id, event])
-  );
-
   const participantsByEvent = new Map();
 
   participants.forEach(item => {
@@ -2147,7 +2326,6 @@ async function renderCollection(content) {
     const resetAt = resetByMember.get(member.id) || 0;
     const eligibleFrom = Math.max(joinedAt, resetAt);
 
-    // Der Nenner zählt jedes Abgabeereignis genau einmal.
     const eligibleEvents = events.filter(event => {
       const time = new Date(event.created_at).getTime();
       return Number.isFinite(time) && time >= eligibleFrom;
@@ -2397,9 +2575,11 @@ async function renderCollection(content) {
     ].map(input => input.value);
 
     if (!itemName) return alert("Bitte eingeben, was abgegeben wurde.");
+
     if (!Number.isInteger(quantity) || quantity < 1) {
       return alert("Bitte eine gültige Menge eingeben.");
     }
+
     if (!memberIds.length) {
       return alert("Bitte mindestens ein Mitglied auswählen.");
     }
@@ -2474,6 +2654,7 @@ async function renderProtocols(content) {
             <button type="submit" class="gold-button" id="protocolCreateButton">
               Protokoll speichern
             </button>
+
             <p id="protocolCreateMessage" class="subtle"></p>
           </form>
         </section>
@@ -2491,10 +2672,12 @@ async function renderProtocols(content) {
                   <div class="toolbar" style="justify-content:space-between;">
                     <div>
                       <h3>${esc(protocol.title)}</h3>
+
                       <div class="subtle">
                         Erstellt von ${esc(protocol.created_by_name || "Unbekannt")}
                         · ${formatDateTime(protocol.created_at)}
                       </div>
+
                       ${protocol.updated_at
                         ? `<div class="subtle">
                             Bearbeitet von ${esc(protocol.updated_by_name || "Unbekannt")}
@@ -2521,7 +2704,9 @@ async function renderProtocols(content) {
       const title = $("protocolTitle").value.trim();
       const text = $("protocolContent").value.trim();
 
-      if (!title || !text) return alert("Bitte Titel und Text eingeben.");
+      if (!title || !text) {
+        return alert("Bitte Titel und Text eingeben.");
+      }
 
       const button = $("protocolCreateButton");
       const message = $("protocolCreateMessage");
@@ -2572,6 +2757,7 @@ async function renderProtocols(content) {
             ${mayEdit
               ? '<button class="gold-button small" id="protocolEdit">Bearbeiten</button>'
               : ""}
+
             ${mayDelete
               ? '<button class="outline-button danger small" id="protocolDelete">Löschen</button>'
               : ""}
@@ -2646,6 +2832,7 @@ async function renderProtocols(content) {
             <button class="gold-button" type="submit" id="protocolSaveEdit">
               Änderungen speichern
             </button>
+
             <button class="outline-button" type="button" id="protocolCancelEdit">
               Abbrechen
             </button>
@@ -2664,7 +2851,9 @@ async function renderProtocols(content) {
       const title = $("protocolEditTitle").value.trim();
       const text = $("protocolEditContent").value.trim();
 
-      if (!title || !text) return alert("Bitte Titel und Text eingeben.");
+      if (!title || !text) {
+        return alert("Bitte Titel und Text eingeben.");
+      }
 
       const button = $("protocolSaveEdit");
       const message = $("protocolEditMessage");
