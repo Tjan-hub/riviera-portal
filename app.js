@@ -498,7 +498,7 @@ async function loadRegistrationState() {
   } catch (_error) {
     registrationOpen = true;
   }
-}}
+}
 
 /* =========================================================
    NAVIGATION
@@ -563,9 +563,7 @@ function noAccess(content) {
 
 /* =========================================================
    MITGLIEDER – ÜBERSICHT
-   ========================================================= */
-
-async function renderMembers(content) {
+   ========================================================= */async function renderMembers(content) {
   if (!can("members.view")) return noAccess(content);
 
   const { data: members, error } = await db.from("profiles")
@@ -997,7 +995,8 @@ async function renderWeeklySubmission(content) {
                           : ""}
                       </div>
                     `;
-                  }).join("") || '<p class="subtle">Keine Mitglieder zugeordnet.</p>'}                </div>
+                  }).join("") || '<p class="subtle">Keine Mitglieder zugeordnet.</p>'}
+                </div>
               `;
             }).join("")
           : '<p class="subtle">Es wurden noch keine Wochenabgaben erstellt.</p>'
@@ -1118,10 +1117,8 @@ async function renderWeeklySubmission(content) {
       }
     };
   });
-}
-
-/* =========================================================
-   LAGER
+}/* =========================================================
+   LAGER – BESTAND, BUCHUNGEN UND PROTOKOLLE
    ========================================================= */
 
 async function renderStorage(content, prefix) {
@@ -1163,7 +1160,6 @@ async function renderStorage(content, prefix) {
   const mayRemove = can(prefix + ".items.remove");
   const mayDeleteLog = can(prefix + ".logs.delete");
   const mayClear = can(prefix + ".logs.clear");
-  const hasItemActions = mayMove || mayRemove;
 
   content.innerHTML = `
     <div class="panel">
@@ -1216,27 +1212,33 @@ async function renderStorage(content, prefix) {
             <tr>
               <th>Item</th>
               <th>Anzahl</th>
-              ${hasItemActions ? "<th>Aktion</th>" : ""}
+              ${mayMove || mayRemove ? "<th>Aktion</th>" : ""}
             </tr>
           </thead>
+
           <tbody>
             ${items.map(item => `
               <tr>
                 <td>${esc(item.name)}</td>
                 <td>${item.quantity}</td>
-                ${hasItemActions ? `
-                  <td style="white-space:nowrap;">
+
+                ${mayMove || mayRemove ? `
+                  <td>
                     ${mayMove ? `
-                      <button class="outline-button small set-storage-quantity"
+                      <button
+                        class="outline-button small change-storage-quantity"
                         data-id="${item.id}"
                         data-name="${esc(item.name)}"
                         data-quantity="${item.quantity}">
                         Anzahl ändern
                       </button>
                     ` : ""}
+
                     ${mayRemove ? `
-                      <button class="outline-button small danger remove-storage-item"
-                        data-id="${item.id}" data-name="${esc(item.name)}">
+                      <button
+                        class="outline-button small danger remove-storage-item"
+                        data-id="${item.id}"
+                        data-name="${esc(item.name)}">
                         Entfernen
                       </button>
                     ` : ""}
@@ -1244,7 +1246,7 @@ async function renderStorage(content, prefix) {
                 ` : ""}
               </tr>
             `).join("") ||
-              `<tr><td colspan="${hasItemActions ? 3 : 2}">Noch keine Items vorhanden.</td></tr>`
+              `<tr><td colspan="${mayMove || mayRemove ? 3 : 2}">Noch keine Items vorhanden.</td></tr>`
             }
           </tbody>
         </table>
@@ -1257,6 +1259,7 @@ async function renderStorage(content, prefix) {
           <h2>Lagerprotokolle</h2>
           <p class="subtle">Die letzten 200 Einträge werden angezeigt.</p>
         </div>
+
         ${mayClear
           ? '<button class="outline-button danger" id="clearStorageLogs">Verlauf löschen</button>'
           : ""}
@@ -1270,38 +1273,48 @@ async function renderStorage(content, prefix) {
       ` : ""}
 
       <div class="panel">
-        ${logs.map(log => `
-          <div class="log-entry">
-            <div class="toolbar" style="justify-content:space-between;">
-              <strong>${esc(log.actor_name || "Mitglied")}</strong>
-              ${mayDeleteLog
-                ? `<button class="outline-button small danger delete-storage-log"
-                    data-id="${log.id}" data-item="${esc(log.item_name)}"
-                    data-action="${log.action}">
-                    Eintrag löschen
-                  </button>`
-                : ""}
-            </div>
-            <div>
-              ${log.action === "in" ? "Eingelagert" :
-                log.action === "out" ? "Ausgelagert" :
-                log.action === "set" ? "Bestand geändert auf" : "Gelöscht"}:
-              ${esc(log.item_name)}
-              ${log.action === "set"
-                ? ` → ${log.quantity}`
-                : log.action === "in" || log.action === "out"
-                  ? ` × ${log.quantity}`
+        ${logs.map(log => {
+          const actionLabel = {
+            in: "Eingelagert",
+            out: "Ausgelagert",
+            set: "Bestand geändert auf"
+          }[log.action] || "Gelöscht";
+
+          return `
+            <div class="log-entry">
+              <div class="toolbar" style="justify-content:space-between;">
+                <strong>${esc(log.actor_name || "Mitglied")}</strong>
+
+                ${mayDeleteLog
+                  ? `<button class="outline-button small danger delete-storage-log"
+                      data-id="${log.id}"
+                      data-item="${esc(log.item_name)}">
+                      Eintrag löschen
+                    </button>`
                   : ""}
+              </div>
+
+              <div>
+                ${actionLabel}:
+                ${esc(log.item_name)}
+                ${log.action === "set"
+                  ? ` → ${log.quantity}`
+                  : log.action === "in" || log.action === "out"
+                    ? ` × ${log.quantity}`
+                    : ""}
+              </div>
+
+              <div class="subtle">${esc(log.note || "–")}</div>
+              <div class="subtle">${formatDateTime(log.created_at)}</div>
             </div>
-            <div class="subtle">${esc(log.note || "–")}</div>
-            <div class="subtle">${formatDateTime(log.created_at)}</div>
-          </div>
-          <hr>
-        `).join("") || '<p class="subtle">Noch keine Protokolle.</p>'}
+            <hr>
+          `;
+        }).join("") || '<p class="subtle">Noch keine Protokolle.</p>'}
       </div>
     </div>
   `;
 
+  /* Neues Item anlegen */
   $("newItem")?.addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -1317,6 +1330,7 @@ async function renderStorage(content, prefix) {
     }
   });
 
+  /* Item-Suche für Ein- und Auslagerungen */
   const search = $("moveItemSearch");
   const selected = $("moveSelect");
   const suggestions = $("moveSuggestions");
@@ -1338,7 +1352,8 @@ async function renderStorage(content, prefix) {
 
       suggestions.innerHTML = matches.map(item => `
         <button type="button" class="outline-button"
-          data-id="${item.id}" data-name="${esc(item.name)}"
+          data-id="${item.id}"
+          data-name="${esc(item.name)}"
           data-quantity="${item.quantity}"
           style="display:block;width:100%;margin-bottom:5px;">
           ${esc(item.name)} – Bestand: ${item.quantity}
@@ -1352,6 +1367,7 @@ async function renderStorage(content, prefix) {
           selected.value = button.dataset.id;
           search.value = button.dataset.name;
           suggestions.style.display = "none";
+
           $("selectedItemInfo").textContent =
             `Ausgewählt: ${button.dataset.name} · Bestand: ${button.dataset.quantity}`;
         };
@@ -1362,6 +1378,7 @@ async function renderStorage(content, prefix) {
     search.onfocus = updateSuggestions;
   }
 
+  /* Ein- und Auslagern */
   $("moveItem")?.addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -1389,34 +1406,42 @@ async function renderStorage(content, prefix) {
     }
   });
 
-  content.querySelectorAll(".set-storage-quantity").forEach(button => {
+  /* NEU: Gesamtbestand direkt ändern */
+  content.querySelectorAll(".change-storage-quantity").forEach(button => {
     button.onclick = async () => {
-      const value = prompt(
-        `Neuen Bestand für "${button.dataset.name}" eingeben:`,
-        button.dataset.quantity
+      const currentQuantity = Number(button.dataset.quantity);
+
+      const input = window.prompt(
+        `Neue Gesamtanzahl für "${button.dataset.name}" eingeben:`,
+        String(currentQuantity)
       );
 
-      if (value === null) return;
+      if (input === null) return;
 
-      const quantity = Number(value.trim());
+      const normalized = input.trim();
 
-      if (!Number.isInteger(quantity) || quantity < 0) {
-        return alert("Bitte eine ganze Zahl ab 0 eingeben.");
+      if (!/^\d+$/.test(normalized)) {
+        alert("Bitte eine gültige ganze Zahl ab 0 eingeben.");
+        return;
       }
 
-      const note = prompt(
-        "Bemerkung zur Bestandsänderung (optional):",
-        "Bestand manuell angepasst"
-      );
+      const quantity = Number(normalized);
 
-      if (note === null) return;
+      if (!Number.isSafeInteger(quantity) || quantity < 0) {
+        alert("Die Anzahl muss eine ganze Zahl ab 0 sein.");
+        return;
+      }
+
+      if (!confirmAction(
+        `Bestand von "${button.dataset.name}" von ${currentQuantity} auf ${quantity} ändern?`
+      )) return;
 
       try {
         await rpc("move_inventory_item", {
           item_id: button.dataset.id,
           move_action: "set",
           move_quantity: quantity,
-          move_note: note.trim()
+          move_note: `Bestand manuell geändert: ${currentQuantity} → ${quantity}`
         });
 
         await renderStorage(content, prefix);
@@ -1426,6 +1451,7 @@ async function renderStorage(content, prefix) {
     };
   });
 
+  /* Item entfernen */
   content.querySelectorAll(".remove-storage-item").forEach(button => {
     button.onclick = async () => {
       if (!confirmAction(
@@ -1444,6 +1470,7 @@ async function renderStorage(content, prefix) {
     };
   });
 
+  /* Einzelnen Protokolleintrag löschen */
   content.querySelectorAll(".delete-storage-log").forEach(button => {
     button.onclick = async () => {
       if (!confirmAction(
@@ -1462,6 +1489,7 @@ async function renderStorage(content, prefix) {
     };
   });
 
+  /* Gesamten Verlauf löschen */
   $("clearStorageLogs")?.addEventListener("click", async () => {
     const resetStock = $("resetStorageStock")?.checked || false;
 
@@ -1482,724 +1510,7 @@ async function renderStorage(content, prefix) {
       showError(error);
     }
   });
-}
-/* =========================================================
-   ADMIN – TEIL 2 FOLGT
-   ========================================================= *//* =========================================================
-   ADMIN – MITGLIEDER, RÄNGE, RECHTE UND AUFGABEN
-   Alle Bereiche sind unabhängig aufklappbar.
-   Mehrere Bereiche können gleichzeitig geöffnet bleiben.
-   ========================================================= */
-
-async function renderAdmin(content) {
-  if (!isAdmin() && !can("permissions.grant")) {
-    return noAccess(content);
-  }
-
-  const { data: members, error } = await db.from("profiles")    .select("id,username,display_name,rank,role,active,created_at")
-    .eq("active", true)
-    .order("username");
-
-  if (error) throw error;
-
-  const mayGrant = isAdmin() || can("permissions.grant");
-  const mayManageMembers =
-    isAdmin() || can("members.manage") || can("members.rank.edit");
-  const mayManageTasks = isAdmin() || can("members.tasks.edit");
-
-  /*
-    Eigene Details-Elemente statt eines gemeinsamen Akkordeons:
-    Dadurch können mehrere Adminbereiche gleichzeitig offen sein.
-    Das Attribut "open" wird absichtlich nicht gesetzt.
-  */
-  const section = (title, description, body) => `
-    <details class="panel admin-collapsible">
-      <summary class="admin-collapsible-summary">
-        <span>
-          <strong>${esc(title)}</strong>
-          ${description
-            ? `<small class="admin-collapsible-description">${esc(description)}</small>`
-            : ""}
-        </span>
-        <span class="admin-chevron" aria-hidden="true">⌄</span>
-      </summary>
-      <div class="admin-collapsible-content">
-        ${body}
-      </div>
-    </details>
-  `;
-
-  const permissionCategories = [...new Set(PERMISSIONS.map(item => item[2]))];
-
-  content.innerHTML = `
-    <style>
-      .admin-collapsible {
-        padding: 0 !important;
-        overflow: hidden;
-        margin-bottom: 14px;
-      }
-
-      .admin-collapsible-summary {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        padding: 18px 20px;
-        cursor: pointer;
-        list-style: none;
-        user-select: none;
-      }
-
-      .admin-collapsible-summary::-webkit-details-marker {
-        display: none;
-      }
-
-      .admin-collapsible-summary::marker {
-        content: "";
-      }
-
-      .admin-collapsible-summary strong {
-        display: block;
-        color: #d4af37;
-        font-size: 16px;
-      }
-
-      .admin-collapsible-description {
-        display: block;
-        margin-top: 5px;
-        color: #aaa;
-        font-size: 12px;
-        font-weight: normal;
-      }
-
-      .admin-chevron {
-        flex: 0 0 auto;
-        color: #d4af37;
-        font-size: 24px;
-        line-height: 1;
-        transition: transform .2s ease;
-      }
-
-      .admin-collapsible[open] .admin-chevron {
-        transform: rotate(180deg);
-      }
-
-      .admin-collapsible[open] > .admin-collapsible-summary {
-        border-bottom: 1px solid rgba(212,175,55,.25);
-      }
-
-      .admin-collapsible-summary:hover {
-        background: rgba(212,175,55,.06);
-      }
-
-      .admin-collapsible-content {
-        padding: 18px 20px;
-      }
-
-      .admin-collapsible-content > .panel:first-child {
-        margin-top: 0;
-      }
-
-      .admin-collapsible-content > .panel:last-child {
-        margin-bottom: 0;
-      }
-
-      .admin-collapsible-content .permission-category {
-        padding: 12px;
-        margin: 12px 0;
-        border: 1px solid rgba(212,175,55,.18);
-        border-radius: 9px;
-      }
-
-      .admin-collapsible-content .permission-category h3 {
-        margin-top: 0;
-        color: #d4af37;
-      }
-
-      .admin-collapsible-content .permission-override-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 10px;
-      }
-
-      .admin-collapsible-content .permission-override-row select {
-        min-width: 210px;
-      }
-
-      @media (max-width: 650px) {
-        .admin-collapsible-summary {
-          padding: 15px;
-        }
-
-        .admin-collapsible-content {
-          padding: 13px;
-        }
-
-        .admin-collapsible-content .permission-override-row {
-          align-items: stretch;
-          flex-direction: column;
-        }
-
-        .admin-collapsible-content .permission-override-row select {
-          width: 100%;
-        }
-      }
-    </style>
-
-    ${mayManageMembers ? section(
-      "Mitgliederverwaltung",
-      "Mitgliederränge ändern und Mitglieder verwalten",
-      `
-        <p class="subtle">
-          Hier werden Mitgliedsnamen und Ränge verwaltet.
-          Ein Rangwechsel setzt individuelle Berechtigungsüberschreibungen zurück.
-        </p>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Mitglied</th>
-                <th>Rang</th>
-                <th>Neuer Rang</th>
-                <th>Aktion</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${members.map(member => `
-                <tr>
-                  <td>${esc(memberLabel(member))}</td>
-                  <td>${esc(rankLabel(member.rank))}</td>
-                  <td>
-                    <select class="member-rank-select" data-id="${member.id}">
-                      <option value="">Kein Rang</option>
-                      ${Object.entries(RANK_NAMES).map(([rank, name]) => `
-                        <option value="${rank}" ${Number(member.rank) === Number(rank) ? "selected" : ""}>
-                          ${rank} – ${esc(name)}
-                        </option>
-                      `).join("")}
-                    </select>
-                  </td>
-                  <td>
-                    <button class="gold-button small save-member-rank"
-                      data-id="${member.id}"
-                      data-name="${esc(member.display_name || memberLabel(member))}">
-                      Rang speichern
-                    </button>
-
-                    ${can("members.remove") && member.role !== "founder_admin"
-                      ? `<button class="outline-button small danger remove-member"
-                          data-id="${member.id}" data-name="${esc(memberLabel(member))}">
-                          Entfernen
-                        </button>`
-                      : ""}
-                  </td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
-        </div>
-      `
-    ) : ""}
-
-    ${mayGrant ? section(
-      "Rangberechtigungen",
-      "Standardrechte festlegen, die automatisch für einen Rang gelten",
-      `
-        <p class="subtle">
-          Diese Rechte gelten automatisch für alle Mitglieder des jeweiligen Ranges.
-          Individuelle Überschreibungen bleiben davon getrennt.
-        </p>
-
-        <label class="field">
-          Rang auswählen
-          <select id="rankPermissionSelect">
-            ${Object.entries(RANK_NAMES).map(([rank, name]) => `
-              <option value="${rank}">${rank} – ${esc(name)}</option>
-            `).join("")}
-          </select>
-        </label>
-
-        <div id="rankPermissionChecks" class="permission-list">
-          Wird geladen…
-        </div>
-
-        <button class="gold-button" id="saveRankPermissions">
-          Rangberechtigungen speichern
-        </button>
-      `
-    ) : ""}
-
-    ${mayGrant ? section(
-      "Individuelle Mitgliederrechte",
-      "Einzelne Rechte zusätzlich erlauben oder ausdrücklich verweigern",
-      `
-        <p class="subtle">
-          Individuelle Rechte überschreiben die Standardrechte des Ranges.
-          Du kannst Rechte erlauben, verweigern oder wieder auf den Rangstandard zurücksetzen.
-        </p>
-
-        <label class="field">
-          Mitglied auswählen
-          <select id="overrideMemberSelect">
-            ${members.map(member => `
-              <option value="${member.id}">
-                ${esc(memberLabel(member))} – ${esc(rankLabel(member.rank))}
-              </option>
-            `).join("")}
-          </select>
-        </label>
-
-        <div id="memberOverrideChecks" class="permission-list">
-          Wird geladen…
-        </div>
-      `
-    ) : ""}
-
-    ${mayManageTasks ? section(
-      "Aufgabenverwaltung",
-      "Aufgabenkatalog erstellen, bearbeiten und löschen",
-      `
-        <form id="taskCreateForm">
-          <label class="field">
-            Aufgabenname
-            <input id="newTaskTitle" maxlength="200" required>
-          </label>
-
-          <label class="field">
-            Beschreibung
-            <input id="newTaskDescription" maxlength="1000">
-          </label>
-
-          <button class="gold-button" type="submit">Aufgabe erstellen</button>
-        </form>
-
-        <div id="taskCatalog" style="margin-top:16px;">Wird geladen…</div>
-      `
-    ) : ""}
-
-    ${mayManageTasks ? section(
-      "Aufgaben zuweisen",
-      "Aufgaben einzelnen Mitgliedern zuweisen und Fortschritt verwalten",
-      `
-        <form id="assignTaskForm">
-          <label class="field">
-            Aufgabe
-            <select id="assignTaskSelect"></select>
-          </label>
-
-          <label class="field">
-            Mitglied
-            <select id="assignMemberSelect">
-              ${members.map(member => `
-                <option value="${member.id}">
-                  ${esc(memberLabel(member))} – ${esc(rankLabel(member.rank))}
-                </option>
-              `).join("")}
-            </select>
-          </label>
-
-          <button class="gold-button" type="submit">Aufgabe zuweisen</button>
-        </form>
-
-        <div id="assignedTasks" style="margin-top:16px;"></div>
-      `
-    ) : ""}
-
-    ${can("registration.manage") || isAdmin() ? section(
-      "Registrierung",
-      "Registrierung für neue Mitglieder öffnen oder sperren",
-      `
-        <p class="subtle">
-          Aktueller Status: <strong>${registrationOpen ? "offen" : "gesperrt"}</strong>
-        </p>
-
-        ${can("registration.manage")
-          ? `<button id="toggleRegistration" class="gold-button">
-              ${registrationOpen ? "Registrierung sperren" : "Registrierung öffnen"}
-            </button>`
-          : '<p class="subtle">Keine Berechtigung zum Ändern.</p>'
-        }
-      `
-    ) : ""}
-
-    ${profile.role === "founder_admin" ? section(
-      "Admin-Verwaltung",
-      "Zweiten Admin ernennen – der Gründer-Admin bleibt geschützt",
-      `
-        <p class="subtle">
-          Der Gründer-Admin ist geschützt. Maximal zwei Admin-Konten.
-        </p>
-
-        <label class="field">
-          Zweiten Admin ernennen
-          <select id="secondAdmin">
-            ${members.filter(member => member.id !== profile.id).map(member => `
-              <option value="${member.id}">
-                ${esc(memberLabel(member))} – ${esc(rankLabel(member.rank))}
-              </option>
-            `).join("")}
-          </select>
-        </label>
-
-        <button class="gold-button" id="appointAdmin">
-          Als zweiten Admin ernennen
-        </button>
-      `
-    ) : ""}
-  `;
-
-  /* =======================================================
-     MITGLIEDER UND RÄNGE
-     ======================================================= */
-
-  content.querySelectorAll(".save-member-rank").forEach(button => {
-    button.onclick = async () => {
-      const select = content.querySelector(
-        `.member-rank-select[data-id="${button.dataset.id}"]`
-      );
-
-      if (!select) return;
-
-      const rank = select.value === "" ? null : Number(select.value);
-
-      if (rank !== null && (!Number.isInteger(rank) || rank < 1 || rank > 12)) {
-        return alert("Ungültiger Rang.");
-      }
-
-      if (!confirmAction(
-        rank === null
-          ? "Mitglied wirklich auf keinen Rang setzen?"
-          : `Rang wirklich auf ${rank} – ${getRankName(rank)} ändern? Individuelle Rechte werden zurückgesetzt.`
-      )) return;
-
-      try {
-        await rpc("admin_update_member", {
-          target_user: button.dataset.id,
-          new_display_name: button.dataset.name,
-          new_rank: rank
-        });
-
-        await renderAdmin(content);
-      } catch (error) {
-        showError(error);
-      }
-    };
-  });
-
-  content.querySelectorAll(".remove-member").forEach(button => {
-    button.onclick = async () => {
-      if (!confirmAction(
-        `Mitglied "${button.dataset.name}" wirklich entfernen?`
-      )) return;
-
-      try {
-        await rpc("remove_member", {
-          target_user: button.dataset.id
-        });
-
-        await renderAdmin(content);
-      } catch (error) {
-        showError(error);
-      }
-    };
-  });
-
-  /* =======================================================
-     RANGRECHTE LADEN UND SPEICHERN
-     ======================================================= */
-
-  const rankSelect = $("rankPermissionSelect");
-
-  async function loadRankPermissions() {
-    if (!rankSelect) return;
-
-    const rank = Number(rankSelect.value);
-
-    const permissions = await rpc("get_rank_permissions", {
-      p_rank: rank
-    });
-
-    const current = new Set(normalizePermissionResult(permissions));
-    const container = $("rankPermissionChecks");
-
-    if (!container) return;
-
-    container.innerHTML = permissionCategories.map(category => `
-      <div class="permission-category">
-        <h3>${esc(category)}</h3>
-
-        ${PERMISSIONS.filter(item => item[2] === category).map(([key, label]) => `
-          <label class="checkline">
-            <input type="checkbox" value="${key}" ${current.has(key) ? "checked" : ""}>
-            ${esc(label)}
-          </label>
-        `).join("")}
-      </div>
-    `).join("");
-  }
-
-  if (rankSelect) {
-    rankSelect.onchange = () => {
-      loadRankPermissions().catch(showError);
-    };
-
-    await loadRankPermissions();
-  }
-
-  $("saveRankPermissions")?.addEventListener("click", async () => {
-    const rank = Number(rankSelect.value);
-
-    const permissions = [
-      ...$("rankPermissionChecks").querySelectorAll("input:checked")
-    ].map(input => input.value);
-
-    if (!permissions.includes("members.view")) {
-      return alert("Mitglieder ansehen muss für jeden Rang aktiviert bleiben.");
-    }
-
-    if (!confirmAction(
-      `Standardberechtigungen für Rang ${rank} – ${getRankName(rank)} speichern?`
-    )) return;
-
-    try {
-      await rpc("set_rank_permissions", {
-        p_rank: rank,
-        p_permissions: permissions
-      });
-
-      alert("Rangberechtigungen gespeichert.");
-      await loadRankPermissions();
-    } catch (error) {
-      showError(error);
-    }
-  });
-
-  /* =======================================================
-     INDIVIDUELLE MITGLIEDERRECHTE
-     ======================================================= */
-
-  const overrideSelect = $("overrideMemberSelect");
-
-  async function loadMemberOverrides() {
-    if (!overrideSelect) return;
-
-    const target = overrideSelect.value;
-
-    const overrides = await rpc("get_member_permission_overrides", {
-      p_target_user: target
-    });
-
-    const overrideMap = new Map(
-      (overrides || []).map(item => [item.permission, item.allowed])
-    );    const container = $("memberOverrideChecks");
-
-    if (!container) return;
-
-    container.innerHTML = permissionCategories.map(category => `
-      <div class="permission-category">
-        <h3>${esc(category)}</h3>
-
-        ${PERMISSIONS.filter(item => item[2] === category).map(([key, label]) => {
-          const value = overrideMap.has(key)
-            ? overrideMap.get(key) === true ? "allow" : "deny"
-            : "default";
-
-          return `
-            <div class="permission-override-row">
-              <strong>${esc(label)}</strong>
-
-              <select class="member-override-select" data-permission="${key}">
-                <option value="default" ${value === "default" ? "selected" : ""}>
-                  Rangstandard verwenden
-                </option>
-                <option value="allow" ${value === "allow" ? "selected" : ""}>
-                  Individuell erlauben
-                </option>
-                <option value="deny" ${value === "deny" ? "selected" : ""}>
-                  Individuell verweigern
-                </option>
-              </select>
-            </div>
-          `;
-        }).join("")}
-      </div>
-    `).join("");
-
-    container.querySelectorAll(".member-override-select").forEach(select => {
-      select.onchange = async () => {
-        const allowed = select.value === "default"
-          ? null
-          : select.value === "allow";
-
-        try {
-          await rpc("set_member_permission_override", {
-            p_target_user: target,
-            p_permission: select.dataset.permission,
-            p_allowed: allowed
-          });
-        } catch (error) {
-          showError(error);
-          await loadMemberOverrides();
-        }
-      };
-    });
-  }
-
-  if (overrideSelect) {
-    overrideSelect.onchange = () => {
-      loadMemberOverrides().catch(showError);
-    };
-
-    await loadMemberOverrides();
-  }
-
-  /* =======================================================
-     AUFGABENVERWALTUNG UND ZUWEISUNGEN
-     ======================================================= */
-
-  let taskCatalog = [];
-
-  async function loadTaskManagement() {
-    taskCatalog = await rpc("get_task_catalog");
-
-    const catalog = $("taskCatalog");
-    const taskSelect = $("assignTaskSelect");
-
-    if (taskSelect) {
-      taskSelect.innerHTML = taskCatalog.map(task => `
-        <option value="${task.id}">${esc(task.title)}</option>
-      `).join("");
-    }
-
-    if (catalog) {
-      catalog.innerHTML = taskCatalog.length
-        ? taskCatalog.map(task => `
-            <div class="task-entry">
-              <strong>${esc(task.title)}</strong>
-
-              ${task.description
-                ? `<div class="subtle">${esc(task.description)}</div>`
-                : ""}
-
-              <div class="button-row">
-                <button class="outline-button small edit-catalog-task"
-                  data-id="${task.id}"
-                  data-title="${esc(task.title)}"
-                  data-description="${esc(task.description || "")}">
-                  Bearbeiten
-                </button>
-
-                <button class="outline-button small danger delete-catalog-task"
-                  data-id="${task.id}"
-                  data-title="${esc(task.title)}">
-                  Löschen
-                </button>
-              </div>
-            </div>
-          `).join("")
-        : '<p class="subtle">Noch keine Aufgaben angelegt.</p>';
-
-      catalog.querySelectorAll(".edit-catalog-task").forEach(button => {
-        button.onclick = async () => {
-          const title = prompt("Aufgabenname:", button.dataset.title);
-          if (title === null || !title.trim()) return;
-
-          const description = prompt(
-            "Beschreibung:",
-            button.dataset.description
-          );
-
-          if (description === null) return;
-
-          try {
-            await rpc("update_catalog_task", {
-              p_task_id: button.dataset.id,
-              p_title: title.trim(),
-              p_description: description.trim()
-            });
-
-            await loadTaskManagement();
-          } catch (error) {
-            showError(error);
-          }
-        };
-      });
-
-      catalog.querySelectorAll(".delete-catalog-task").forEach(button => {
-        button.onclick = async () => {
-          if (!confirmAction(
-            `Aufgabe "${button.dataset.title}" löschen? Zugehörige Zuweisungen werden ebenfalls entfernt.`
-          )) return;
-
-          try {
-            await rpc("delete_catalog_task", {
-              p_task_id: button.dataset.id
-            });
-
-            await loadTaskManagement();
-          } catch (error) {
-            showError(error);
-          }
-        };
-      });
-    }
-
-    const assignments = await rpc("get_member_task_assignments");
-    const assignedContainer = $("assignedTasks");
-
-    if (assignedContainer) {
-      assignedContainer.innerHTML = assignments.length
-        ? assignments.map(item => {
-            const member = members.find(person => person.id === item.user_id);
-
-            return `
-              <div class="task-entry">
-                <strong>${esc(member ? memberLabel(member) : "Unbekannt")}</strong>
-                <div>${esc(item.title)}</div>
-
-                <div class="subtle">
-                  ${item.completed ? "Erledigt" : "Offen"}
-                </div>
-
-                <button class="outline-button small toggle-task-completed"
-                  data-id="${item.assignment_id}"
-                  data-completed="${item.completed}">
-                  ${item.completed ? "Als offen markieren" : "Als erledigt markieren"}
-                </button>
-
-                <button class="outline-button small danger remove-task-assignment"
-                  data-id="${item.assignment_id}">
-                  Zuweisung entfernen
-                </button>
-              </div>
-            `;
-          }).join("")
-        : '<p class="subtle">Noch keine Aufgaben zugewiesen.</p>';
-
-      assignedContainer.querySelectorAll(".toggle-task-completed").forEach(button => {
-        button.onclick = async () => {
-          try {
-            await rpc("set_member_task_completed", {
-              p_assignment_id: button.dataset.id,
-              p_completed: button.dataset.completed !== "true"
-            });
-
-            await loadTaskManagement();
-          } catch (error) {
-            showError(error);
-          }
-        };
-      });
-
-      assignedContainer.querySelectorAll(".remove-task-assignment").forEach(button => {
-        button.onclick = async () => {
-          if (!confirmAction("Diese Aufgaben-Zuweisung entfernen?")) return;
-
-          try {
-            await rpc("remove_member_task_assignment", {
+}            await rpc("remove_member_task_assignment", {
               p_assignment_id: button.dataset.id
             });
 
@@ -2303,8 +1614,6 @@ async function renderAdmin(content) {
 }
 
 /* =========================================================
-   ABGABEN – TEIL 3 FOLGT
-   ========================================================= *//* =========================================================
    ABGABEN – QUOTEN UND VERLAUF
    ========================================================= */
 
@@ -2324,22 +1633,26 @@ async function renderCollection(content) {
   const mayClear = can("collection.history.clear");
   const mayReset = can("collection.quote.reset");
 
-  const [membersResult, eventsResult, participantsResult, resetsResult] =
-    await Promise.all([
-      db.from("profiles")
-        .select("id,username,display_name,rank,created_at")
-        .eq("active", true)
-        .order("username"),
+  const [
+    membersResult,
+    eventsResult,
+    participantsResult,
+    resetsResult
+  ] = await Promise.all([
+    db.from("profiles")
+      .select("id,username,display_name,rank,created_at")
+      .eq("active", true)
+      .order("username"),
 
-      db.from("collection_events")
-        .select("id,item_name,quantity,created_by,created_at")
-        .order("created_at", { ascending: false }),
+    db.from("collection_events")
+      .select("id,item_name,quantity,created_by,created_at")
+      .order("created_at", { ascending: false }),
 
-      db.from("collection_participants")
-        .select("id,event_id,user_id"),
+    db.from("collection_participants")
+      .select("id,event_id,user_id"),
 
-      rpc("get_collection_quota_resets")
-    ]);
+    rpc("get_collection_quota_resets")
+  ]);
 
   if (membersResult.error) throw membersResult.error;
   if (eventsResult.error) throw eventsResult.error;
@@ -2351,7 +1664,10 @@ async function renderCollection(content) {
   const resets = resetsResult || [];
 
   const resetByMember = new Map(
-    resets.map(item => [item.user_id, new Date(item.reset_at).getTime()])
+    resets.map(item => [
+      item.user_id,
+      new Date(item.reset_at).getTime()
+    ])
   );
 
   const memberById = new Map(
@@ -2493,7 +1809,8 @@ async function renderCollection(content) {
             <tr>
               <th>Mitglied</th>
               <th>Eigene Abgaben</th>
-              <th>Abgaben seit Beginn</th>              <th>Quote</th>
+              <th>Abgaben seit Beginn</th>
+              <th>Quote</th>
             </tr>
           </thead>
           <tbody>
@@ -2655,9 +1972,7 @@ async function renderCollection(content) {
       if (button) button.disabled = false;
     }
   });
-}
-
-/* =========================================================
+}/* =========================================================
    PROTOKOLLE
    ========================================================= */
 
